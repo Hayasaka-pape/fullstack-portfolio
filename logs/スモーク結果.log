@@ -1,0 +1,16 @@
+$ POST /auth/register
+{"id":1,"email":"smoke@example.com","name":"Smoke"}
+$ login token:
+eyJhbGciOiJI...
+$ POST /resources
+{"id":1,"name":"会議室A","description":"6人用","created_at":"2026-11-30T10:01:56.845786"}
+$ POST /reservations (2030-01-10 10:00-11:00)
+{"id":1,"resource_id":1,"start_at":"2030-01-10T10:00:00","end_at":"2030-01-10T11:00:00","status":"active","created_at":"2026-11-30T10:01:56.910289"}
+$ POST /reservations 重なり (10:30-11:30) -> 409
+{"detail":"The time slot overlaps an existing reservation"} [409]
+$ DELETE /reservations/1 (キャンセル) -> 204
+ [204]
+$ POST /reservations キャンセル後の同じ枠 -> 201のはず
+{"id":2,"resource_id":1,"start_at":"2030-01-10T10:00:00","end_at":"2030-01-10T11:00:00","status":"active","created_at":"2026-11-30T10:01:56.997949"} [201]
+$ GET /reservations/mine
+[{"id":1,"resource_id":1,"start_at":"2030-01-10T10:00:00","end_at":"2030-01-10T11:00:00","status":"cancelled","created_at":"2026-11-30T10:01:56.910289"},{"id":2,"resource_id":1,"start_at":"2030-01-10T10:00:00","end_at":"2030-01-10T11:00:00","status":"active","created_at":"2026-11-30T10:01:56.997949"}]
