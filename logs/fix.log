@@ -1,0 +1,16 @@
+指摘された2点を直しました。pytest は権限で止められて実行できていないので、追加したテストを含めてまだ動かしていません。実行をお願いします。
+
+**1. 金額の上限**
+- `backend/app/main.py` の `ExpenseIn.amount` と `ExpenseUpdate.amount` に `le=100_000_000` を付けました。上限を超えた値は 500 ではなく 422 で返ります。
+- `backend/tests/test_api.py` にテスト `test_expense_amount_over_limit_422` を1件追加しました。中身は次の3点です。
+  - 1億1円の POST が 422 になる
+  - ちょうど1億円の登録は通る
+  - PATCH で1億1円にすると 422 になる
+- `docs/設計ドキュメント.md` §4 の「金額上限：設けていない」を書き換えました。新しい記述は「1件あたり1億を上限とし、超えたら 422。64bit 整数を超えて INSERT や月次 SUM が溢れるのを防ぐため。高額な用途が出たら上限値を見直す」です。
+
+**2. カテゴリ削除の競合**
+- `backend/app/main.py` の `delete_category` で、`db.commit()` を try/except で囲みました。`IntegrityError` が出たら rollback して 409「Category has expenses」を返します。カテゴリ作成で使っている書き方に合わせました。
+
+新しい層や抽象化は足しておらず、差分は上の3ファイルだけです。それ以外の指摘（P1〜P3、SECRET_KEY、応答時間、テスト追加など）は指示どおり手を付けていません。
+
+**実行してほしいコマンド：** `cd backend && python3 -m pytest -q`（期待値は既存40件＋1件で41件 PASS）

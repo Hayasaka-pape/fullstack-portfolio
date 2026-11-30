@@ -1,0 +1,42 @@
+I've written the backend, frontend and docs, but none of it has been run yet. My attempt to run pytest was blocked by permissions, so I left it there as you said. Running pytest, `npm run build` and the curl smoke test still falls to the coordinator.
+
+## Files created
+```
+backend/requirements.txt          fastapi, uvicorn, sqlalchemy, pyjwt, pytest, httpx
+backend/pytest.ini
+backend/app/__init__.py
+backend/app/models.py             DB connection and the 3 tables (UNIQUE on user_id × name)
+backend/app/auth.py               password hashing (PBKDF2), JWT, logged-in user lookup
+backend/app/main.py               schemas and every API endpoint (no extra layers)
+backend/tests/conftest.py         in-memory SQLite, alice/bob fixtures
+backend/tests/test_api.py         covers every item in acceptance criterion 1
+frontend/package.json, tsconfig.json, vite.config.ts (proxy /api → :8000), index.html
+frontend/src/main.tsx, App.tsx (login/register + screen switching via state), api.ts,
+             Expenses.tsx, Summary.tsx, Categories.tsx
+docs/設計ドキュメント.md          ER diagram, API list, design decisions, production issues
+README.md                          overview, startup, tests, curl smoke, design summary
+logs/画面レポート.md              4 screens
+```
+- The spec doesn't ask for docker-compose, so I didn't create one.
+- The summary uses 2 queries. Current-month and previous-month totals and counts come from one query with conditional `SUM(CASE)`/`COUNT(CASE)`. Per-category totals come from `GROUP BY` + `SUM`, sorted by amount descending.
+- A month covers dates from the 1st up to, but not including, the 1st of the next month. The tests check the last day of the previous month, the 1st, the last day, the 1st of the next month, the year boundary, and Feb 29.
+
+## Decisions not covered by the spec
+All of these are also listed in §3.6 of the design doc.
+- **Password hashing:** standard-library PBKDF2-SHA256 instead of passlib/bcrypt.
+- **JWT:** PyJWT with HS256, valid for 24 hours, secret key read from the `SECRET_KEY` environment variable.
+- **Login input:** JSON (avoids adding the `python-multipart` dependency). Emails are lowercased, and the format check is a simple regex.
+- **Passwords:** must be 8–128 characters.
+- **Category names:** leading and trailing spaces are stripped, length 1–50.
+- **Memo:** up to 200 characters.
+- **Registration:** returns the user's details only, no token.
+- **Summary response shape:** `previous: {month, total, diff, change_rate}`. `change_rate` is a percentage rounded to 1 decimal place. If the previous month has no data, the whole `previous` is `null`. Each category entry also includes a `count`.
+- **Someone else's or a missing `category_id`:** creating or editing an expense returns 404. Filtering the list by one just returns an empty array.
+- **Null on required fields in PATCH:** sending `null` for amount, date or category returns 422. Only `memo` can be cleared with `null`.
+- **Sort order:** the list is newest date first, with id descending for the same date. The CSV is oldest date first.
+- **CSV format:** headers `date,category,amount,memo`, UTF-8 without BOM, LF line endings, empty memo written as an empty string. Because there's no BOM, Excel will likely garble Japanese text if the file is opened directly (noted as a production issue).
+- **SQLite foreign keys:** turned on with `PRAGMA foreign_keys=ON`.
+- **Index:** added a composite index on `expenses(user_id, date)`.
+- **Frontend:** the token is kept in localStorage. A 401 sends the user back to the login screen. The expense list and summary share the selected month.
+
+One more thing: I couldn't read `../企画書-5本セット.md` (the overall plan's shared rules) because it's outside my allowed directory. This build follows the spec and your instructions only.

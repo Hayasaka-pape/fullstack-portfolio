@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Expense</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; color: #222; }
+      nav { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+      nav .spacer { flex: 1; }
+      button.active { font-weight: bold; }
+      form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; }
+      td.num, th.num { text-align: right; }
+      .error { color: #c00; }
+      .bar-row { display: grid; grid-template-columns: 120px 1fr 110px; gap: 8px; align-items: center; margin: 4px 0; }
+      .bar { background: #4a7bd0; height: 16px; }
+      .up { color: #c00; }
+      .down { color: #070; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

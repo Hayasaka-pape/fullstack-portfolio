@@ -1,0 +1,25 @@
+$ POST /auth/register
+{"id":1,"email":"smoke@example.com","name":"Smoke"}
+$ POST /auth/login
+{"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZXhwIjoxNz ...(トークン省略)
+$ POST /categories 食費
+{"id":1,"name":"食費"}
+$ POST /expenses 2026-11-05 1200円
+{"id":1,"amount":1200,"date":"2026-11-05","category_id":1,"memo":"スーパー"}
+$ POST /expenses 2026-11-20 800円
+{"id":2,"amount":800,"date":"2026-11-20","category_id":1,"memo":null}
+$ POST /expenses 2026-10-15 1000円 (前月)
+{"id":3,"amount":1000,"date":"2026-10-15","category_id":1,"memo":null}
+$ GET /summary?month=2026-11 (合計2000・前月比+1000のはず)
+{"month":"2026-11","total":2000,"count":2,"by_category":[{"category_id":1,"name":"食費","total":2000,"count":2}],"previous":{"month":"2026-10","total":1000,"diff":1000,"change_rate":100.0}}
+$ GET /expenses/export?month=2026-11 (CSV, ヘッダ付き)
+HTTP/1.1 200 OK
+date: Mon, 30 Nov 2026 10:24:44 GMT
+content-disposition: attachment; filename="expenses-2026-11.csv"
+content-type: text/csv; charset=utf-8
+date,category,amount,memo
+2026-11-05,食費,1200,スーパー
+2026-11-20,食費,800,
+
+$ POST /expenses 金額2億 (上限超えで422のはず)
+{"detail":[{"type":"less_than_equal","loc":["body","amount"],"msg":"Input should be less than or equal to 100000000","input":200000000,"ctx":{"le":100000000}}]} [422]
