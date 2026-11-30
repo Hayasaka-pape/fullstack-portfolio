@@ -1,0 +1,23 @@
+I made all four fixes and added the two requested tests. I couldn't run pytest because my session doesn't have permission, so please run it on your side. The suite should now have 31 tests: the original 29 plus 2 new ones.
+
+## Changes
+
+**1. Status change response no longer includes order contents** (`backend/app/main.py`, `schemas.py`)
+- Added a `StatusOut` schema with only `{id, status}`. `PATCH /api/orders/{id}/status` now uses it as its response model and returns only those two fields.
+- Added a test (`test_orders.py`): Bob changes the status of Alice's order. It confirms the response is 200 and exactly `{"id": …, "status": "shipped"}`, with no line items or total.
+
+**2. Cart quantity limit after adding**
+- In `add_cart_item`, if the existing quantity plus the added amount would go over `MAX_QUANTITY` (10,000), the request now gets a 422.
+- Added a test (`test_cart.py`): add 10,000, then add 1 more. It confirms the 422 and that the cart still holds 10,000.
+
+**3. IntegrityError on registration returns 409**
+- Wrapped `db.commit()` in `try/except IntegrityError`. On error it rolls back and returns 409.
+
+**4. Email addresses are lowercased**
+- Registration lowercases the address before the duplicate check and before saving. Login lowercases it before looking up the user.
+
+**Docs** (`docs/設計ドキュメント.md`): I updated three spots so the design doc matches the new behaviour: the status endpoint's response in the endpoint table, the cart-add row (now mentions the 422), and §4.4, which still said the status response "also returns order contents".
+
+## Not done
+- **Other minor review points:** I made no code changes for these (response-time difference at login, missing `SECRET_KEY` warning, stale stock number in the out-of-stock message, the frontend issues, `requirements.txt` versions, expired-token test). They stay recorded in `logs/review.log` as they were, and I didn't write to `logs/fix.log`.
+- **Tests for fixes 3 and 4:** none added. You only asked for tests for 1 and 2, so I didn't write any for the 409 on concurrent registration or for lowercased emails.

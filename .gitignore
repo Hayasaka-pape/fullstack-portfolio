@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+.pytest_cache/
+backend/shop.db
+node_modules/
+dist/
