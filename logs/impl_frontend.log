@@ -1,0 +1,27 @@
+フロントエンド、設計ドキュメント、README、docker-compose を書き終えました。ただし実行はまだ1つもしていません。`npm install` が権限で止まったので、無理に回避せず止めています。そのため `npm run build` は通るか未確認で、型は目で追って確認しただけです。
+
+## 作成ファイル
+```
+frontend/package.json        依存は react, react-dom ／ devDeps は vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom
+frontend/tsconfig.json
+frontend/vite.config.ts      /api → http://localhost:8000 の proxy（compose では API_URL で上書き）
+frontend/index.html
+frontend/src/main.tsx
+frontend/src/App.tsx         4画面。画面遷移は useState で切り替え
+frontend/src/api.ts          fetch ラッパーと型。401 を受けたらログイン画面へ戻す
+frontend/src/style.css
+docs/設計ドキュメント.md      ER図、API一覧、設計判断4項目、本番化の課題
+README.md                    概要、構成図、起動手順、テスト手順、curl スモーク手順、設計判断の要約
+docker-compose.yml           backend と frontend を同時起動（frontend は node:22-alpine で npm run dev）
+backend/Dockerfile
+backend/.dockerignore        .venv と DB をイメージに入れないため
+```
+`@types/react` と `@types/react-dom` は、TypeScript でビルドするのに必要なので devDeps に追加しました。
+
+## コーディネーターに実行をお願いしたいこと
+1. `cd frontend && npm install && npm run build`（受入基準2）
+2. `docker compose up --build` を実行し、画面から登録 → プロジェクト作成 → タスク作成まで通るか確認
+
+## 気づいた点
+- **テーブル数**：仕様書5章の見出しは「4テーブル」ですが、列挙されているのは5テーブルです。バックエンドの実装どおり5テーブルとして、設計ドキュメントにもそう明記しました。
+- **時刻表示のずれ**：SQLite は時刻のタイムゾーンを保存しないため、`created_at` などがオフセットなしの文字列で返ります。フロントはこれを現地時刻として扱うので、コメント日時の表示が UTC との差の分ずれます。バックエンドは変えず、本番化の課題として設計ドキュメントに記載しました。

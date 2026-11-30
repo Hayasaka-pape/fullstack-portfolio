@@ -1,0 +1,30 @@
+バックエンドのコードとテスト（38件）は書き終えましたが、**インストールも pytest も実行できていないため、全PASSは確認できていません。** この環境の権限設定で、`pip install -r backend/requirements.txt`、`pip3 install`、`python3 -m venv`、`python3 -c`、`python3 -m pytest` がすべて「承認が必要」として止まりました。非対話セッションなので承認を得られず、回避もしていません。なお、このマシンには `python` コマンドがなく `python3` しかないため、指示どおりの `python -m pytest` もそのままでは動きません。
+
+## 作成ファイル（backend/）
+| ファイル | 内容 |
+|---|---|
+| `requirements.txt` | fastapi, uvicorn, sqlalchemy 2.0, pydantic[email] v2, pyjwt, bcrypt, pytest, httpx |
+| `models.py` | DB接続、`get_db`、仕様書どおりのテーブル（users / projects / project_members / tasks / comments） |
+| `schemas.py` | 入出力の型。ステータスと優先度は Literal で検証 |
+| `auth.py` | bcrypt でのパスワードハッシュ化、JWT（HS256）、Bearer 認証 |
+| `main.py` | 仕様書の全エンドポイント（/api 配下）。起動時に create_all |
+| `tests/conftest.py` | アプリを読み込む前に `DATABASE_URL` を一時ディレクトリの SQLite に向け、テストごとに作り直す（本番の `taskboard.db` には触れない） |
+| `tests/test_auth.py` (8件) | 登録、ハッシュ化の確認、重複は409、入力不備は422、ログイン成功／失敗、トークンなし・不正トークンは401 |
+| `tests/test_projects.py` (9件) | 作成・一覧・詳細、非メンバーは全操作で404（実在しないIDと同じ応答）、メンバー追加、未登録メールは404、重複追加は409、オーナー以外の追加・削除は403、削除時にタスクとコメントも消える |
+| `tests/test_tasks.py` (17件) | CRUD、入力不備は422、担当者はメンバーのみ、非メンバーは404、status／assignee_id での絞り込みと組み合わせ、limit／offset と total、クエリ不正は422、プロジェクト間で混ざらない |
+| `tests/test_comments.py` (4件) | 投稿・一覧（古い順）、空の本文は422、非メンバーは404、存在しないタスクは404 |
+
+## 仕様書に書かれていない部分で決めたこと
+- **権限：** 非メンバーには常に404で存在を隠します。メンバーがオーナー専用の操作（プロジェクト削除・メンバー追加）をした場合だけ、存在はもう見えているので403にしています。
+- **タスク一覧の形：** `{items, total}` を返します。並び順は id の昇順、limit は既定20で1〜100、offset は0以上です。
+- **担当者がメンバーでない場合：** タスク作成でも更新でも422を返します。
+- **PATCH で title / status などに null を送った場合：** 422を返します（assignee_id と due_date は null にして外せます）。
+
+## 実行していただきたいコマンド
+`pip install` と pytest の実行を許可していただくか、手元で次を実行してください。
+
+```
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m pytest -q
+```
+
+失敗が出たら、結果を貼っていただければ直して再実行します。
