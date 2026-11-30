@@ -1,0 +1,14 @@
+ご指定の2点を `backend/db.py` から削除しました。pytest は権限で止まったので、テストは実行していません。実行はコーディネーター側でお願いします。
+
+**変更内容**
+1. **23〜24行目**：`post_tags` の2つの `ForeignKey` から `ondelete="CASCADE"` を削除しました。
+   - 外部キーを有効にする `PRAGMA foreign_keys` は、どこにも設定されていませんでした。
+   - 投稿の削除は `db.delete(post)`（`backend/main.py:208`）で行っており、`secondary=post_tags` の関係があるので中間テーブルの行は ORM が消します。
+   - タグを削除する処理はないので、`tag_id` 側の CASCADE は元から働く場面がありませんでした。
+2. **53行目**：`updated_at` の `onupdate=now` を削除し、`default=now` だけにしました。
+   - 投稿を更新するのは `update_post` だけで、そこで `post.updated_at = now()`（`backend/main.py:201`）と毎回設定しているので、動きは変わりません。
+
+**確認をお願いしたい点**
+- 既存の `blog.db` は、テーブルを作ったときの定義のまま残ります。ただ、SQLite では外部キーが無効なので、動作に違いは出ません。
+
+ほかの指摘（CHECK 制約、フロントの競合状態、`tag` の空白除去、テストの不足など）には手を付けていません。

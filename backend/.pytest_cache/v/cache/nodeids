@@ -1,0 +1,23 @@
+[
+  "tests/test_api.py::test_author_page",
+  "tests/test_api.py::test_author_page_query_count_does_not_grow_with_posts",
+  "tests/test_api.py::test_create_as_published",
+  "tests/test_api.py::test_draft_hidden_from_others",
+  "tests/test_api.py::test_filter_by_tag",
+  "tests/test_api.py::test_list_query_count_does_not_grow_with_posts",
+  "tests/test_api.py::test_login_failure",
+  "tests/test_api.py::test_nonexistent_post",
+  "tests/test_api.py::test_other_user_cannot_edit_or_delete_published",
+  "tests/test_api.py::test_other_user_cannot_touch_draft_and_gets_404",
+  "tests/test_api.py::test_paging",
+  "tests/test_api.py::test_password_is_hashed",
+  "tests/test_api.py::test_post_crud",
+  "tests/test_api.py::test_post_validation",
+  "tests/test_api.py::test_publish_sets_published_at_and_unpublish_clears_it",
+  "tests/test_api.py::test_register_and_login",
+  "tests/test_api.py::test_register_duplicate_email",
+  "tests/test_api.py::test_register_validation",
+  "tests/test_api.py::test_search_by_q",
+  "tests/test_api.py::test_tags_auto_created_and_reused",
+  "tests/test_api.py::test_write_requires_auth"
+]
