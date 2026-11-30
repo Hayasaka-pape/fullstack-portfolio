@@ -1,0 +1,14 @@
+ご指示の2点に対応しました。pytest は私のセッションでは権限で止まったため、まだ実行していません。実行はコーディネーター側でお願いします。
+
+**1. 空白だけの入力を 422 にする**（`backend/main.py`）
+- `Text200` と `Text100` を、`Field(min_length=1, ...)` から `StringConstraints(strip_whitespace=True, min_length=1, ...)` に変えました。import にも `StringConstraints` を追加しています。
+- この2つの型を使っている会社名・職種・媒体（POST と PATCH の両方）と、登録時の名前がすべて対象になります。
+- 前後の空白は取り除いてから保存されるようになります。ここは今回の変更で挙動が変わる点です。
+- テストを1件追加しました：`test_create_whitespace_only_422`（company が `"   "` の POST が 422 になることを確認）。
+
+**2. ステータス変更後の絞り込みテスト**（`backend/tests/test_api.py`）
+- `test_filter_after_status_change` を追加しました。applied で作成し、PATCH で interview に変えたあと、`GET /api/applications?status=interview` でその1件だけが返ることを確認します。
+
+ほかの指摘には手を付けていません。全体のテスト数は 22 件から 24 件になる見込みです。
+
+確認コマンド：`cd backend && python -m pytest -q`

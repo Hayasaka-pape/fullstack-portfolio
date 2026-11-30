@@ -1,0 +1,35 @@
+バックエンド、フロントエンド、ドキュメント一式を書きました。ただし何も実行できていません。このセッションでは `python3 -c` での依存確認すら権限で止まったので、pytest・`npm run build`・curl スモークはすべて未実行です。この3つはコーディネーター側での実行が必要です。また、仕様書が参照している `../企画書-*.md` は読めなかったため、仕様書本体とあなたの ponytail 規律だけを基準にしています。
+
+## 作成ファイル
+```
+backend/db.py                 エンジン・モデル（users / applications）・get_db
+backend/main.py               スキーマ・JWT認証・全エンドポイント（層は分けていません）
+backend/conftest.py           インメモリSQLiteのフィクスチャ
+backend/tests/test_api.py     テスト20関数
+backend/requirements.txt
+frontend/package.json, vite.config.ts（/api → http://localhost:8000）, tsconfig.json, index.html
+frontend/src/main.tsx, frontend/src/App.tsx（3画面を state で切り替え）
+docs/設計ドキュメント.md       ER図・API一覧・設計判断・仕様外の判断・本番化の課題
+README.md                     概要・起動手順・テスト手順・curlスモーク・検証環境の制約
+logs/画面レポート.md
+```
+- **テスト：** 受入基準のケース（認証、応募CRUD、ステータス絞り込み、不正ステータス 422、他人のデータは 404）はすべて入れています。加えて、双方向の遷移、outcome の整合性、更新日時の降順もテストしています。
+- **依存：** 追加したのは PyJWT だけです。フロントは react / react-dom と、Vite・TypeScript のビルド用パッケージのみです。
+- **docker-compose：** 仕様書で求められていないので作っていません。
+
+## 仕様外で決めたこと
+すべて `docs/設計ドキュメント.md` の5章に書いてあります。
+- **パスワード：** 標準ライブラリの `hashlib.pbkdf2_hmac` で保存します（passlib や bcrypt は入れていません）。
+- **JWT：** 有効期限は1日です。`SECRET_KEY` と `DATABASE_URL` は環境変数で設定し、未設定のときは開発用の値で動きます。
+- **登録：** register はユーザー情報だけを返し、トークンは login で取得します。メールアドレスが重複したら 409 です。メールは小文字で保存し、形式チェックは簡単な正規表現だけです（email-validator は入れていません）。
+- **未認証：** トークンが無い、または不正なときは 401 です。
+- **outcome のルール：** status が result のときだけ指定できます。
+  - result 以外で指定すると 422 です。
+  - result から前の段階に戻すと、outcome は自動で null になります。
+  - status が result で outcome が null は許可します（結果待ちの扱い）。
+- **必須項目：** company / role / source / applied_on は必須で、status は省略すると applied です。
+- **PATCH での null：** 必須項目と memo に null を送ると 422 です。outcome と interview_at は null を送ると消せます。
+- **memo：** null は許さず、未入力は空文字にしています。
+- **一覧の並び：** 更新日時の降順で、同時刻のときは id の降順にしています。
+- **日時：** 作成・更新日時は UTC で保存します。interview_at はタイムゾーンなしで、入力値をそのまま保存します。
+- **フロント：** トークンは localStorage に置きます。詳細画面は作らず、一覧の行をクリックすると編集フォームが開きます。
