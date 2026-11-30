@@ -1,0 +1,20 @@
+[
+  "tests/test_api.py::test_client_crud",
+  "tests/test_api.py::test_client_patch_rejects_null_required_field",
+  "tests/test_api.py::test_client_supplied_totals_are_ignored",
+  "tests/test_api.py::test_client_validation",
+  "tests/test_api.py::test_client_with_invoices_cannot_be_deleted",
+  "tests/test_api.py::test_decimal_has_no_float_error",
+  "tests/test_api.py::test_invoice_crud",
+  "tests/test_api.py::test_invoice_patch_rejects_null_issue_date",
+  "tests/test_api.py::test_invoice_unknown_client",
+  "tests/test_api.py::test_invoice_validation",
+  "tests/test_api.py::test_login_wrong_password",
+  "tests/test_api.py::test_other_users_data_is_hidden",
+  "tests/test_api.py::test_password_is_hashed",
+  "tests/test_api.py::test_register_and_login",
+  "tests/test_api.py::test_register_duplicate_email",
+  "tests/test_api.py::test_requires_token",
+  "tests/test_api.py::test_tax_is_floored_per_line_not_on_total",
+  "tests/test_api.py::test_tax_mixed_rates_with_floor"
+]

@@ -1,0 +1,18 @@
+レビュー指摘の2件を直しました。pytest はこのセッションでは権限で止まったため実行しておらず、テスト結果は未確認です。実行はコーディネーター側でお願いします。
+
+**変更内容**
+1. **JWT 秘密鍵の既定値をやめた**
+   - `backend/app/main.py:22`：既定値 `dev-secret-change-me` を削除しました。`JWT_SECRET` が未設定か空文字なら、import 時（起動時）に `RuntimeError("JWT_SECRET is required")` を出して止まります。
+   - `docker-compose.yml`：`${JWT_SECRET:?JWT_SECRET is required}` に変えました。
+   - `backend/tests/conftest.py`：アプリを import する前に `os.environ["JWT_SECRET"] = "test-secret"` を設定しました。`test_api.py` は `main.JWT_SECRET` を参照しているので、テスト側の変更はいりません。
+2. **同時登録で 500 にならないようにした**（`main.py` の `register`）
+   - `db.commit()` で出る `IntegrityError` を捕まえ、rollback してから 409 `"Email already registered"` を返します。
+
+どちらも上の数行だけの変更で、新しい層や抽象化は足していません。
+
+**指示の範囲外なので手を付けていないが、記述が古くなった箇所**
+- `docs/設計ドキュメント.md:155` に「`JWT_SECRET` の既定値は開発用」と書かれていますが、既定値はもうありません。
+- README のローカル開発手順（`README.md:38` の `uvicorn ...`）は、`JWT_SECRET` を export しないと起動しなくなりました。README には export する手順がありません。
+- docker compose は、起動するサービスに関係なくファイル全体の変数を展開すると理解しています。もしそうなら、README の `docker compose up db`（DB だけ起動）も `JWT_SECRET` が無いと失敗します。これは未確認です。
+
+README と設計書の追記は、必要なら次の回で対応します。

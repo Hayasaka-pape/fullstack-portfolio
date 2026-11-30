@@ -1,0 +1,13 @@
+$ POST /auth/register
+{"id":1,"email":"smoke@example.com","name":"早坂"}
+$ POST /clients
+{"id":1,"name":"株式会社サンプル","address":"東京都府中市","email":"info@example.co.jp","created_at":"2026-11-30T10:29:22"}
+$ POST /invoices (品目: 開発作業 2x50000=100000 税10%=10000 / 食品 3x1000=3000 税8%=240 -> 小計103000, 消費税10240, 合計113240のはず)
+{"id":1,"kind":"invoice","status":"issued","issue_date":"2026-11-30","due_date":null,"created_at":"2026-11-30T10:29:22","client":{"id":1,"name":"株式会社サンプル","address":"東京都府中市","email":"info@example.co.jp","created_at":"2026-11-30T10:29:22"},"items":[{"name":"開発作業","quantity":"2.00","unit_price":50000,"tax_rate":10,"amount":100000,"tax":10000},{"name":"食品サンプル","quantity":"3.00","unit_price":1000,"tax_rate":8,"amount":3000,"tax":240}],"subtotal":103000,"tax":10240,"total":113240}
+=== 実 PostgreSQL での追加スモーク ===
+$ POST /auth/register
+{"id":1,"email":"pg@example.com","name":"PG確認"}
+$ POST /clients
+{"id":1,"name":"PG株式会社","address":"東京都","email":null,"created_at":"2026-11-30T10:43:07.030852"}
+$ POST /invoices (数量1.5 x 単価3333 税10% -> 行金額4999(切捨), 税499, 合計5498のはず)
+{"id":1,"kind":"invoice","status":"issued","issue_date":"2026-11-30","due_date":null,"created_at":"2026-11-30T10:43:07.084685","client":{"id":1,"name":"PG株式会社","address":"東京都","email":null,"created_at":"2026-11-30T10:43:07.030852"},"items":[{"name":"端数の出る品目","quantity":"1.50","unit_price":3333,"tax_rate":10,"amount":4999,"tax":499}],"subtotal":4999,"tax":499,"total":5498}

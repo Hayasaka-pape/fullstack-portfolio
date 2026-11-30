@@ -1,0 +1,45 @@
+Everything is written: backend, tests, frontend, design doc, README, docker-compose and the screen report. **None of it has been run.** `python3`, pip, pytest and npm all need permission in this session, so I did not install dependencies, run the tests, run `npm run build`, or do the curl smoke test. You'll need to do all of that. The README and `logs/画面レポート.md` say plainly that it has not been tested on a real PostgreSQL server, only through the SQLite fallback.
+
+## Files created
+```
+backend/app/db.py            connection settings (DATABASE_URL) + 4 models
+backend/app/schemas.py       Pydantic v2 input/output schemas
+backend/app/main.py          routes, auth, tax calculation (no extra layers)
+backend/tests/conftest.py    switches to SQLite before import, fixtures
+backend/tests/test_api.py    19 tests
+backend/requirements.txt / pytest.ini / Dockerfile
+frontend/package.json / vite.config.ts / tsconfig.json / index.html
+frontend/src/main.tsx / App.tsx / api.ts / Clients.tsx / Invoices.tsx / style.css
+docker-compose.yml           app + postgres:16
+docs/設計ドキュメント.md     ER diagram, API list, design decisions, production issues
+README.md                    includes the test-environment limits
+logs/画面レポート.md         all 5 screens
+```
+
+**Tests:** they cover everything the acceptance criteria list:
+- **Auth:** register, login, duplicate email, wrong password, missing token.
+- **Client CRUD.**
+- **Invoice CRUD.**
+- **Tax:** mixed 10%/8% with rounding down, and rounding per line rather than on the total (two lines of ¥15 at 10% gives ¥2 tax, not ¥3).
+- **No float error:** 0.29 × 100 comes out as 29.
+- **Client-sent totals are ignored.**
+- **Other users' data returns 404:** get, update, delete, and attaching someone else's client to an invoice.
+
+**Frontend dependencies:** react and react-dom, plus typescript, vite and the two @types packages. I left out `@vitejs/plugin-react` because Vite's built-in esbuild handles JSX.
+
+## Decisions not in the spec
+All of these are also recorded in the README and in section 4 of the design doc.
+1. **Amounts:** unit price is whole yen, stored as NUMERIC(12,0). Quantity allows 2 decimal places, stored as NUMERIC(10,2). The line amount (quantity × unit price) is also rounded down below ¥1.
+2. **Totals are not stored.** They are recalculated from the line items every time, so they can never get out of sync.
+3. **Libraries:** password hashing uses the standard library (`hashlib.pbkdf2_hmac`, 600,000 rounds). PyJWT is the only new dependency, with tokens valid for 24 hours.
+4. **Issuer name:** I put `name` into the JWT so the printed invoice can show who issued it without adding an endpoint. The token is used only for display.
+5. **Login** takes a JSON body. Emails are trimmed and lowercased.
+6. **Client delete:** a client that has invoices returns 409. The app checks this itself because SQLite doesn't enforce foreign keys by default.
+7. **PATCH:** sending `null` for a required field returns 422; only `email` and `due_date` can be cleared. Sending `items` replaces all line items.
+8. **Invoice number** is just the `id`. The printed address line shows the client name with no 御中 or 様.
+9. **Frontend:** the token is kept in localStorage, and the frontend does no preview calculation (totals appear after saving).
+10. **docker-compose** `app` is the backend only. The frontend runs with `npm run dev`. There is a single `requirements.txt`, so pytest and httpx also end up in the Docker image.
+
+The likeliest problems to watch for when you run it:
+- **Unannotated class variable (`schemas.py`):** subclasses override the `NULLABLE` ClassVar without an annotation. Pydantic should accept this, but I couldn't check.
+- **Number formats:** SQLite should return quantity as a Decimal like `"1.50"`, and unit price should come back as a whole number.
