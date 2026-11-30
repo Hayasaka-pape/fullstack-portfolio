@@ -1,0 +1,23 @@
+[
+  "tests/test_api.py::test_duplicate_url_409",
+  "tests/test_api.py::test_filters_and_sort",
+  "tests/test_api.py::test_invalid_id_404",
+  "tests/test_api.py::test_invalid_url_422[]",
+  "tests/test_api.py::test_invalid_url_422[example.com]",
+  "tests/test_api.py::test_invalid_url_422[ftp://example.com/file]",
+  "tests/test_api.py::test_invalid_url_422[https://]",
+  "tests/test_api.py::test_invalid_url_422[https://exa mple.com]",
+  "tests/test_api.py::test_invalid_url_422[not-a-url]",
+  "tests/test_api.py::test_item_crud",
+  "tests/test_api.py::test_item_title_required_422",
+  "tests/test_api.py::test_items_require_auth_401",
+  "tests/test_api.py::test_login_wrong_password_401",
+  "tests/test_api.py::test_other_users_items_are_hidden",
+  "tests/test_api.py::test_patch_invalid_url_422",
+  "tests/test_api.py::test_patch_to_duplicate_url_409",
+  "tests/test_api.py::test_register_and_login",
+  "tests/test_api.py::test_register_duplicate_email_409",
+  "tests/test_api.py::test_register_validation_422",
+  "tests/test_api.py::test_same_url_allowed_for_different_users",
+  "tests/test_api.py::test_smoke_flow"
+]

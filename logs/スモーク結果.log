@@ -1,0 +1,27 @@
+※ 実 MongoDB サーバーが無い環境のため、mongomock + TestClient で主要フローを確認した（実サーバーのスモークではない）
+/home/hatch/workspace/backend-portfolios/readlist/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+/home/hatch/workspace/backend-portfolios/readlist/backend/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 20 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+/home/hatch/workspace/backend-portfolios/readlist/backend/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 20 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  decoded = self.decode_complete(
+$ POST /auth/register [201] {"id":"6b0d5274e9ac2594298c42bf","email":"smoke@example.com","name":"Smoke"}
+$ POST /auth/login [200] {"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjBkNTI3NGU5YWMyNTk0Mjk4YzQyYmYiLCJleHAiOjE3OTYxMjE1ODh9.VyUGFK0qzWrj3TzisNB2VHc95fvcV0G1lSJkTFIxSFo","token_type":"bearer"}
+$ POST /items [201] {"id":"6b0d5274e9ac2594298c42c0","url":"https://example.com/article1","title":"読みたい記事1","note":"","tags":["技術","Python"],"is_read":false,"created_at":"2026-11-30T10:39:48.161000+00:00"}
+$ POST /items 重複URL -> 409のはず [409] {"detail":"この URL は既に保存されています"}
+$ GET /items?tag=Python [200] [{"id":"6b0d5274e9ac2594298c42c0","url":"https://example.com/article1","title":"読みたい記事1","note":"","tags":["技術","Python"],"is_read":false,"created_at":"2026-11-30T10:39:48.161000+00:00"}]
+$ PATCH /items/{id} 読了 [200] {"id":"6b0d5274e9ac2594298c42c0","url":"https://example.com/article1","title":"読みたい記事1","note":"","tags":["技術","Python"],"is_read":true,"created_at":"2026-11-30T10:39:48.161000+00:00"}
+$ GET /items?unread=true (空のはず) [200] []
+SMOKE_FLOW_DONE
+=== 実 MongoDB サーバーでのスモーク（証跡つき再実施） ===
+mongod version: db version v8.0.4
+接続先: mongodb://127.0.0.1:27017 / DB: readlist_smoke2
+起動: MONGO_URL=mongodb://127.0.0.1:27017 MONGO_DB=readlist_smoke2 uvicorn main:app --port 8112
+$ curl -X POST /api/auth/register
+{"id":"6b0d534b6bdfaebb7a20337a","email":"smoke2@example.com","name":"Smoke2"} [201]
+$ curl -X POST /api/auth/login
+{"access_token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdW ...(トークン省略)
+$ curl -X POST /api/items
+{"id":"6b0d534b6bdfaebb7a20337b","url":"https://example.com/real2","title":"実サーバー確認記事2","note":"","tags":["技術"],"is_read":false,"created_at":"2026-11-30T10:43:23.512000+00:00"} [201]
+$ curl /api/items?q=実サーバー
+[{"id":"6b0d534b6bdfaebb7a20337b","url":"https://example.com/real2","title":"実サーバー確認記事2","note":"","tags":["技術"],"is_read":false,"created_at":"2026-11-30T10:43:23.512000+00:00"}] [200]

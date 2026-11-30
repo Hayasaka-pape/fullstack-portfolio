@@ -1,0 +1,39 @@
+Readlist の実装一式を作成しました。ただし、**pytest も `npm run build` もまだ一度も実行していません**。このセッションでは Python の実行（構文チェックを含む）が権限で止められたため、指示どおり回避はしていません。依存のインストールと実行検証をお願いします。
+
+```
+cd backend && pip install -r requirements-dev.txt && pytest -v
+cd frontend && npm install && npm run build
+```
+
+## 作成ファイル
+| パス | 内容 |
+|---|---|
+| `backend/main.py` | API 全体（1ファイル、層分けなし） |
+| `backend/tests/test_api.py` | pytest 一式（mongomock 使用） |
+| `backend/pytest.ini` | テスト設定 |
+| `backend/requirements.txt` / `requirements-dev.txt` | 本番用の依存 / テスト用の依存 |
+| `backend/Dockerfile` | docker-compose の app 用 |
+| `docker-compose.yml` | MongoDB 7 + app |
+| `frontend/` | package.json、tsconfig.json、vite.config.ts（/api → http://localhost:8000 の proxy）、index.html、src/main.tsx、src/App.tsx |
+| `docs/設計ドキュメント.md` | 仕様書の指定項目すべてと、仕様外の判断一覧 |
+| `README.md` | 概要、起動・テスト手順、「MongoDB 実機では未検証、mongomock で検証」の明記 |
+| `logs/画面レポート.md` | 3画面（ログイン／登録、一覧、追加・編集フォーム）の記録 |
+| `logs/検証メモ.md` | mongomock での検証、スモークを TestClient のフローテストで代替したこと、テストと受入基準の対応表 |
+
+- **テスト内容：** 受入基準のケースはすべて含めています（認証、CRUD、タグ・文字列・未読の絞り込みと並び順、URL 不正 422、重複 URL 409、他人のデータは 404、スモーク代替のフローテスト）。
+- **差し替え方法：** DB は FastAPI の依存関数 `get_db` 経由で取得し、テストでは `dependency_overrides` で mongomock に差し替えています。
+- **画面レポートについて：** ブラウザでの表示確認はしておらず、コードから書いています。そのこともレポート内に明記しました。
+
+## 仕様外で決めたこと
+すべて設計ドキュメント5章に理由付きで記載し、主なものは README にも載せています。
+- **新しく追加した依存は PyJWT のみ：** 暗号処理を自作しないためです。パスワードのハッシュは標準ライブラリの PBKDF2 で行い、bcrypt や passlib は入れていません。
+- **ログインは JSON で受け取る：** フォーム形式にすると python-multipart が必要になるためです。登録 API はトークンを返さないので、画面側で登録後に続けてログインします。
+- **エラーコード：** メールの重複は 409、ログイン失敗と未認証は 401 です。メールは小文字にして保存し、形式チェックは簡易（`x@y` の形）にとどめ、email-validator は入れていません。
+- **URL：** 標準ライブラリで http/https であることだけを確認し、正規化はしません。Pydantic の `HttpUrl` は末尾スラッシュを付けるなど値を書き換え、重複判定がずれるため使っていません。
+- **タグ：** サーバー側で前後の空白、空の要素、重複を取り除きます。画面ではカンマ区切りで入力します。
+- **ID が不正な形式の場合も 404：** 存在しない場合と区別させないためです。
+- **PATCH で null を送った項目は無視**します。
+- **並び順と保存日時：** 同時刻のときは `_id` の降順で並びを固定します。保存日時は、MongoDB の日時の精度に合わせてミリ秒に切り捨てて保存します。
+- **画面側のトークン：** localStorage に保存し、401 を受けたら破棄してログイン画面に戻します。検索は入力のたびに API を呼びます。
+
+`logs/impl.log` は最初から空のファイルとしてあったもので、手を付けていません。
