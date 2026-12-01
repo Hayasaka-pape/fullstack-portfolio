@@ -1,0 +1,148 @@
+:root {
+  font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color: #222;
+  background: #f5f6f8;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button.active {
+  background: #2f6fed;
+  border-color: #2f6fed;
+  color: #fff;
+}
+
+button.link {
+  border: none;
+  background: none;
+  color: #2f6fed;
+  padding: 0;
+  margin-top: 12px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+input {
+  padding: 6px 8px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+}
+
+.error {
+  background: #fde8e8;
+  color: #a12020;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.habits {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.habits li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.habit-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.memo {
+  font-size: 0.85em;
+  color: #666;
+}
+
+.streak {
+  font-weight: bold;
+  color: #d9480f;
+}
+
+button.check {
+  min-width: 96px;
+}
+
+button.check.done {
+  background: #2b8a3e;
+  border-color: #2b8a3e;
+  color: #fff;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.calendar {
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+table.calendar th,
+table.calendar td {
+  border: 1px solid #ddd;
+  padding: 2px 3px;
+  text-align: center;
+  min-width: 18px;
+}
+
+table.calendar tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+
+table.calendar th.today {
+  background: #fff3bf;
+}
