@@ -1,0 +1,37 @@
+# fix.log — matchday レビュー指摘への対応（2026-12-01）
+
+レビュー：別セッション Claude Code（logs/review.log）。重大指摘 1件、軽微指摘 12件、Ponytail違反なし。
+修正はコーディネーターが直接実施（レビューセッションは修正しない方針のため）。
+
+## 対応したもの
+
+- **S1（重大）：README の検証状況が「未実施」になっていた** → README.md の「検証環境の制約／検証状況」を書き換え。pytest 22件全PASS（SQLiteフォールバック）、npm build 成功、実 PostgreSQL 16 でのスモーク成功を明記。pytest 出力を logs/pytest.log、build 出力を logs/build.log に保存。
+- **#1：一覧の team_id に他人のチームを指定すると空配列** → main.py list_matches で team_id 指定時に get_owned を呼び、他人のチーム・存在しないチームは 404 にした。テスト test_other_users_match_is_404 の期待値を 404 に更新。実PG追加スモークでも 404 を確認。
+- **#2：home_score/away_score の意味がどこにも書かれていない** → 設計ドキュメントの ER 図と §4.2 に「home_score＝自チーム得点、away_score＝相手得点（ホーム／アウェイの区別ではない）」を明記。
+- **#4：長さの上限がない** → LoginIn に email max_length=255、password max_length=128 を追加。README の JWT_SECRET 例を `dev-secret-change-me`（20バイト）から `openssl rand -hex 32` に変更。
+- **#6：テストが弱い箇所** → 対応済み。(a) test_register_validation を不正メール／短パスワードの2ケースに分割。(b) conftest の auth フィクスチャで登録 201・ログイン 200 を assert。(c) 新規テスト test_expired_or_wrong_signature_token_is_401（期限切れ・署名違いの JWT は 401）、test_patch_kickoff_without_offset_is_jst（PATCH のオフセット無し入力が JST 解釈されること）を追加。(d) スコア上限 100 → 422 を test_match_validation に追加。テストは 20件 → 22件。
+- **#7：PG timestamptz でのオフセット違いの並び順が未確認** → 実PG追加スモークで確認。2030-06-01T20:00:00+09:00 と 2030-06-01T12:00:00Z（=21:00 JST）を登録し、upcoming が絶対時刻順（JST表記 → Z表記）になることを確認。結果は logs/スモーク結果.log に追記。
+- **#8：試合編集でキックオフの秒が切り捨てられる** → MatchForm.tsx を秒付きに変更（datetime-local に step={1}、slice(0, 19)、送信は `${kickoff}+09:00`）。
+- **#9（部分的）：認証画面のエラーがモード切替後も残る** → ログイン／登録の切替ボタンで setError("") するようにした。422 の英語メッセージ表示は FastAPI 標準の detail をそのまま出している仕様のため未対応（理由は logs/検証結果.md に記載）。
+- **#10：設計書のメモの扱いが節によって食い違う** → §4.3 に「memo は観戦記録の一項目だが null は許さず、消すには空文字を送る」と明記。§4.2 にもスコアの意味と合わせて追記。
+- **#12：README の curl 例が ID を決め打ち** → 「空の DB で上から順に実行した場合の ID 決め打ち。既にデータがある DB では実際の ID に置き換えること」と注記を追加。
+
+## 対応しなかったもの（理由あり）
+
+- **#3：ログインの応答時間からアカウント有無が推測できる** → 未対応。登録 API の 409（重複メール）でも有無は分かるため、実質的な情報漏洩の増加はなく、ダミーの PBKDF2 計算を入れるのは Ponytail 的に過剰と判断。
+- **#5：境界判定テストに「ちょうど現在時刻」のケースがない** → 未対応。`now` を外から差し替えられる設計にすると時計の注入という抽象化が増える。±30秒／±1分のテストで `>`／`<=` の境界はカバーしており、受入基準は満たしている。
+- **#9（422の英語メッセージ）** → 未対応。上記のとおり。
+- **Ponytail補足の TeamUpdate/MatchUpdate の `int = None`** → 未対応。`None` を「未指定」の番兵として使う Pydantic v2 の意図的なパターンで、コメントに明記済み。`| None` に変えると明示的 null の扱いが変わるため、型チェッカー警告だけのために触らない。
+- **#11：impl.log の「21 cases」と実際の 20件の食い違い** → impl.log は実装セッションの履歴ログのため書き換えない。logs/検証結果.md に「実装セッション報告の 21件は誤りで、実際は 20件（修正後は 22件）」と明記。
+
+## 追加修正（スクリーンショット撮影時に発覚したフロントの不具合）
+
+- **試合の登録・編集後に一覧が更新されない** → 撮影スクリプトで、試合を登録しても一覧に表示されないことを確認（POST は 201 だが GET の再取得が走らない）。原因は MatchList の useEffect の依存が [when, teamId] のみで、フォーム保存後に再取得のきっかけが無かったこと。App.tsx に tick カウンタを追加し、MatchForm の onDone で tick を進めて MatchList を key 付きで再マウントするようにした。
+- **チームタブから試合を登録すると、保存後にチームタブに戻ってしまう** → 同じく撮影時に発覚。新規登録の場合は onDone で view を "upcoming" に切り替えるようにした（編集の場合は開いていた一覧に戻る）。修正後、撮影スクリプトが全行程を通ることを確認（SHOTS_OK）。
+- 上記2件の修正後に pytest 22件全PASS・npm run build 成功を再確認（logs/pytest.log、logs/build.log を最終結果で更新）。
+
+## 再検証（修正後）
+
+- pytest：**22 passed**（logs/pytest.log）
+- npm run build：**成功**（logs/build.log）
+- 実 PostgreSQL 16 追加スモーク：オフセット違いの並び順・他人の team_id 絞り込み 404 を確認（logs/スモーク結果.log に追記）

@@ -1,0 +1,32 @@
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+I've written all the matchday code and docs, but **none of it has been verified.** This session only allowed writing files: `python3 -m venv`, `pip`, `npm`, `psql`/`pg_isready`, and even `python3 -c` were all refused for lack of approval, and I couldn't ask for it. So none of the required checks ran.
+
+## Verification results
+| Check | Result |
+|---|---|
+| `pytest -q` | **Not run** (`backend/.venv` could not be created) |
+| `npm install && npm run build` | **Not run** |
+| curl smoke test on real PostgreSQL 16 | **Not run** (no test DB created, server never started) |
+
+Because of that, the README does not say "実 PostgreSQL 16 で検証済み". Its 検証環境の制約 section says verification is 未実施 and gives the steps to run it. It does still record the departure from 仕様書 §2 (moving to a real-DB check) and that docker-compose is shipped but never started. Once the checks pass, that section needs updating.
+
+## Also blocked: the reference material
+I couldn't read anything outside `matchday/`, so I never saw the invoice code or either 企画書. I followed the structure you described: the three files `db.py`, `main.py` and `schemas.py`, a `conftest.py` that switches to SQLite before importing the app, and the same `vite.config.ts` setup. I couldn't compare my code with invoice's, and the version ranges in `requirements.txt` are my own guesses.
+
+## What was written
+- **Backend:** all the endpoints and tables you specified. Without a token, requests get 401; other users' teams and matches return 404. A kickoff time with no offset is read as JST. Times are stored in UTC, compared as absolute times, and always returned as `+09:00`. Tables are created at startup, and the app won't start without `JWT_SECRET`.
+- **Tests:** 21 cases in `tests/test_api.py`, covering everything in the acceptance criteria. The boundary test creates matches 30 and 60 seconds either side of now, written with both `+09:00` and UTC offsets.
+- **Frontend:** login/register, upcoming matches, history (past matches with records), the match create/edit form, and team management. Filtering by team is included, and the only libraries are React plus TypeScript and Vite.
+- **Other files:** `docker-compose.yml` (requires `JWT_SECRET` to be set), `backend/Dockerfile`, `docs/設計ドキュメント.md` (ER diagram, API list, time zone policy, why the watch record lives in `matches`, production issues) and `README.md`. Nothing was written to `logs/`.
+
+## Decisions I made that you should know about
+- **Deleting a team that still has matches returns 409.** Cascading the delete would silently remove the watch records.
+- **JST is a fixed `+09:00` offset, not `zoneinfo`,** so the app doesn't depend on tzdata in the container. Japan has no daylight saving time, so the result is the same.
+- **In PATCH, only the watch-record fields (watch type, both scores) accept `null`,** which clears them. Sending `null` for any other field returns 422.
+
+## Next steps
+Run these commands, or approve them so I can run them:
+1. `cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pytest -q`
+2. `cd frontend && npm install && npm run build`
+3. `createdb matchday_smoke`, then start uvicorn with `DATABASE_URL=postgresql+psycopg://portfolio:portfolio@127.0.0.1:5432/matchday_smoke` and `JWT_SECRET` set, and run the README curl example (it creates both a future and a past match).
+CLAUDE_EXIT=0

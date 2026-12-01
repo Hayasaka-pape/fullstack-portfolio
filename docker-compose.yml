@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: matchday
+      POSTGRES_PASSWORD: matchday
+      POSTGRES_DB: matchday
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matchday"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  app:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://matchday:matchday@db:5432/matchday
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET を設定してください}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

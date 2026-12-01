@@ -1,0 +1,33 @@
+== register ==
+{"id":1,"email":"smoke@example.com","name":"スモーク太郎"}
+== login ==
+TOKEN acquired: eyJhbGciOiJI...
+== create team ==
+{"id":1,"name":"FCテスト","memo":"応援チーム"}
+== create future match (2027-01-10 19:00 JST) ==
+{"id":1,"team_id":1,"opponent":"テストユナイテッド","kickoff_at":"2027-01-10T19:00:00+09:00","competition":"J1リーグ","venue":"国立競技場","watch_type":null,"home_score":null,"away_score":null,"memo":""}
+== create past match (2026-11-01 15:00 JST) ==
+{"id":2,"team_id":1,"opponent":"過去FC","kickoff_at":"2026-11-01T15:00:00+09:00","competition":"J1リーグ","venue":"DAZN","watch_type":null,"home_score":null,"away_score":null,"memo":""}
+== upcoming list ==
+[{"id":1,"team_id":1,"opponent":"テストユナイテッド","kickoff_at":"2027-01-10T19:00:00+09:00","competition":"J1リーグ","venue":"国立競技場","watch_type":null,"home_score":null,"away_score":null,"memo":""}]
+== past list ==
+[{"id":2,"team_id":1,"opponent":"過去FC","kickoff_at":"2026-11-01T15:00:00+09:00","competition":"J1リーグ","venue":"DAZN","watch_type":null,"home_score":null,"away_score":null,"memo":""}]
+== PATCH watch record on past match ==
+{"id":2,"team_id":1,"opponent":"過去FC","kickoff_at":"2026-11-01T15:00:00+09:00","competition":"J1リーグ","venue":"DAZN","watch_type":"現地","home_score":2,"away_score":1,"memo":"逆転勝利！"}
+== GET past match after PATCH ==
+{"id":2,"team_id":1,"opponent":"過去FC","kickoff_at":"2026-11-01T15:00:00+09:00","competition":"J1リーグ","venue":"DAZN","watch_type":"現地","home_score":2,"away_score":1,"memo":"逆転勝利！"}
+== other-user isolation: second user cannot see team/match (expect 404) ==
+GET other team: 404
+GET other match: 404
+SMOKE_DONE
+
+== 追加スモーク（実PostgreSQL 16、オフセット違いの並び順）==
+-- 2030-06-01T20:00:00+09:00 (=11:00Z) を登録
+{"id":1,"team_id":1,"opponent":"JST表記","kickoff_at":"2030-06-01T20:00:00+09:00","competition":"","venue":"","watch_type":null,"home_score":null,"away_score":null,"memo":""}
+-- 2030-06-01T12:00:00Z (=21:00 JST、絶対時刻では後) を登録
+{"id":2,"team_id":1,"opponent":"Z表記","kickoff_at":"2030-06-01T21:00:00+09:00","competition":"","venue":"","watch_type":null,"home_score":null,"away_score":null,"memo":""}
+-- upcoming 一覧（期待順: JST表記 → Z表記。表記上の時刻の大小ではなく絶対時刻順）
+[('JST表記', '2030-06-01T20:00:00+09:00'), ('Z表記', '2030-06-01T21:00:00+09:00')]
+-- 他人の team_id での絞り込みは 404（レビュー指摘 #1 の修正確認）
+GET /matches?team_id=<他人> : 404 (期待 404)
+ADDITIONAL_SMOKE_DONE
