@@ -1,0 +1,62 @@
+# fix.log — レビュー指摘の修正記録（検証担当による実施）
+
+レビュー：logs/review.log（Claude Code 別セッション、判定「重大指摘 3 件。修正後に受入可」）
+修正実施後に再テスト：pytest 26 passed、npm run build 成功、curl スモーク成功（logs/pytest.log、logs/build.log、logs/スモーク結果.log）。
+
+## 重大指摘 3 件
+
+### 1. 仕様書（正本）と実装・README の検証方針の食い違い
+- 内容：仕様書 §2・§7・§8-1 は「SQLite フォールバックで検証」と定めているが、
+  実装・README は実 MySQL 前提。PM 指示（本タスク）では実 MySQL 検証が仕様書より優先。
+- 対応：**仕様書は変更しない**（タスクの禁止事項）。乖離として logs/検証結果.md に明記する。
+  設計ドキュメント §5 には既に「PM 指示により実 MySQL」と記載済み。
+  SQLite での動作確認は行わない（タスクが実 MySQL 検証を優先と明示しているため）。
+
+### 2. 金額に上限が無く、大きな値で 500 エラーになる（修正済み）
+- 確認：修正前に実機で再現した。`{"amount": 3000000000}` → `Internal Server Error` / HTTP 500。
+- 修正：`backend/app/schemas.py` に `MAX_AMOUNT = 2_147_483_647`（MySQL INT 最大値）を追加し、
+  `SubscriptionIn.amount` と `SubscriptionPatch.amount` に `le=MAX_AMOUNT` を付けた。
+- 検証：修正後に同リクエスト → HTTP 422。テストにも `{"amount": 2_147_483_648}` の 422 ケースを追加。
+- ドキュメント：設計ドキュメント §5 に上限の根拠を追記。
+
+### 3. logs が検証結果と食い違い、pytest と build の証跡が無い（修正済み）
+- 内容：logs/impl.log は実装セッション終了時点のもの（「pytest 未実行・22 件」）のまま。
+  実際のテストは 20 件で、その後レビュー修正で 26 件になった。
+- 対応：logs/impl.log の末尾に補足（検証担当による追記）を付けた（原文は残す）。
+  pytest 実行ログを logs/pytest.log、npm run build 実行ログを logs/build.log に保存。
+  logs/検証結果.md に検証事実をまとめた。
+
+## 軽微な指摘（実施したもの）
+
+- auth.py：同時登録の競合で IntegrityError → 500 になる問題。`db.commit()` を
+  try/except IntegrityError で囲み、rollback して 409 を返すようにした。
+- docker-compose.yml：app に `JWT_SECRET: ${JWT_SECRET:-dev-only-secret-key-change-in-production}`
+  を追加。db のホスト側ポートを `3306:3306` → `3307:3306` に変更（ローカル MySQL との衝突回避）。
+  app の `DATABASE_URL` は db.py の既定値と同じため削除。README に上記を追記。
+- security.py：PBKDF2 反復回数を 200,000 → 600,000（OWASP 推奨）に変更。
+  設計ドキュメント §4.3 に反復回数を追記。
+- テストの抜けを追加（計 6 件増、20 → 26 件）：
+  - ROUND_HALF_UP の確認：年額 3 円 → 月額換算 0.3（float の round() なら 0.2 になる値）
+  - PATCH で cycle を monthly → yearly に変えた後の summary 再計算
+  - 金額上限超過（2,147,483,648）と memo 501 文字の 422
+  - 必須項目の欠落（POST `{}`、name 欠落）の 422
+  - 未登録メールでのログイン → 401
+  - トークン無しでの POST・GET /{id}・PATCH・DELETE → 401
+- フロントエンド（App.tsx / api.ts）：
+  - `remove` に try/catch を追加し、削除失敗時にエラーを表示
+  - 401 を検出したら自動ログアウト（api.ts の Error に `status` を付与し、load で 401 なら onLogout）
+  - 読み込み成功時に error をクリア
+- Ponytail の細かい指摘：
+  - api.ts の `export type Cycle` → `type Cycle`（ファイル内でのみ使用）
+  - auth.py / subscriptions.py の `tags=` を削除（頼まれていない Swagger 装飾）
+  - docker-compose.yml の冗長な `DATABASE_URL` を削除（上記）
+
+## 実施しなかった指摘
+- なし。軽微な指摘も含め、全て対応した。
+
+## 再テスト結果（修正後）
+- pytest：26 passed（実 MySQL subscriptions_test、警告 1 件は starlette/testclient の DeprecationWarning のみ）
+- npm run build：成功（tsc --noEmit + vite build）
+- curl スモーク：登録→ログイン→サブスク登録（月額 1980・年額 11800）→合計確認
+  monthly_equivalent_total 2963.3、annual_total 35560（期待値と一致）。
+  金額 3,000,000,000 → 422、金額 0 → 422、トークン無し → 401。

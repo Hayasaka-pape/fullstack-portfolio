@@ -1,0 +1,17 @@
+== register (fresh user smoke2) ==
+{"id":2,"email":"smoke2@example.com","name":"Smoke2"}
+== login ==
+TOKEN acquired: eyJhbGciOiJIUzI1NiIs...
+== create monthly 1980 ==
+{"name":"動画配信A","amount":1980,"cycle":"monthly","next_renewal_on":"2026-12-15","memo":"","id":3}
+== create yearly 11800 ==
+{"name":"クラウドB","amount":11800,"cycle":"yearly","next_renewal_on":"2027-01-10","memo":"年額","id":4}
+== list + summary (expect monthly_equivalent_total 2963.3, annual_total 35560) ==
+{"items":[{"name":"動画配信A","amount":1980,"cycle":"monthly","next_renewal_on":"2026-12-15","memo":"","id":3},{"name":"クラウドB","amount":11800,"cycle":"yearly","next_renewal_on":"2027-01-10","memo":"年額","id":4}],"summary":{"monthly_equivalent_total":2963.3,"annual_total":35560}}
+== amount 3000000000 -> expect 422 (was 500 pre-fix) ==
+422
+== invalid amount 0 -> 422 ==
+422
+== no token -> 401 ==
+401
+SMOKE_DONE

@@ -1,0 +1,26 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: subscriptions
+      MYSQL_USER: portfolio
+      MYSQL_PASSWORD: portfolio
+      MYSQL_ROOT_PASSWORD: portfolio
+    ports:
+      # ホスト側は 3307 にする（ローカルの MySQL と 3306 で衝突しないため）
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uportfolio", "-pportfolio"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: ./backend
+    environment:
+      # DATABASE_URL は db.py の既定値（db:3306）と同じなので書かない
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-key-change-in-production}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy

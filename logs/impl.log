@@ -1,0 +1,50 @@
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+コードとドキュメントは全て書き終えましたが、**3つの受入基準はどれもまだ確認できていません**。このセッションでは Python・Node・mysql の実行が全て承認待ちで止まりました。非対話モードのため承認もできず、`backend/.venv` の作成から先に進めていません。
+
+## 結果
+- **pytest**：未実行。テストは 22 件書いてあり、パラメータ化分を含みます（認証 5、サブスク 17）。対象は認証、CRUD、一覧の並び順、月額換算・年間実額の数値、端数の丸め、不正入力 422、他人データの 404 です。
+- **npm run build**：未実行（`npm install` もしていません）。
+- **curl スモーク**：未実行。手順と期待値（`monthly_equivalent_total: 1981.7`、`annual_total: 23780`）は README に書きました。
+- **必読資料**：作業ディレクトリの外は読み取りも拒否されました。企画書 3 本とお手本の invoice / readlist は読めていません。構成とコードの書き方は、指示文の要約と仕様書から推測しています。お手本の書き方に合わせる調整が後で必要かもしれません。
+
+## 注意点
+- README の「検証環境」節は、実 MySQL で検証する構成を説明する書き方に留めました。実際に通るまで「検証済み」とは書いていません。
+- 仕様書の古い環境制約の記述は、SQLite には触れずに、PM 指示で実 MySQL に変えたことを `docs/設計ドキュメント.md` の 5章に書きました。
+- 追加した依存は 2 つで、どちらも理由を設計ドキュメントに書いてあります。
+  - `cryptography`：PyMySQL が MySQL 8.0 既定の認証方式で接続するのに必要です。
+  - `PyJWT`：JWT 用です。
+- パスワードのハッシュは標準ライブラリの PBKDF2 で済ませました。
+
+## 作ったファイル
+- `backend/`：`requirements.txt`、`pytest.ini`、`Dockerfile`、`app/{__init__,main,db,models,schemas,security}.py`、`app/routers/{__init__,auth,subscriptions}.py`、`tests/{conftest,test_auth,test_subscriptions}.py`
+- `frontend/`：`package.json`、`tsconfig.json`、`vite.config.ts`、`index.html`、`src/{main.tsx,App.tsx,api.ts}`
+- `docker-compose.yml`、`README.md`、`docs/設計ドキュメント.md`
+
+## 検証の進め方
+次のどちらかが必要です。
+- このディレクトリでの `python3` / `.venv/bin/*` / `npm` / `mysql` の実行を許可してセッションを再実行する。
+- 手元で次を順に実行して、結果を教えてもらう。
+
+```bash
+cd /home/hatch/workspace/backend-portfolios/subscriptions
+mysql -h127.0.0.1 -uportfolio -pportfolio -e "CREATE DATABASE IF NOT EXISTS subscriptions_test CHARACTER SET utf8mb4; CREATE DATABASE IF NOT EXISTS subscriptions_dev CHARACTER SET utf8mb4;"
+python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt
+(cd backend && .venv/bin/pytest -q)
+(cd frontend && npm install && npm run build)
+```
+
+失敗が出たら、その出力をもとに直します。
+EXIT=0
+
+---
+## 追記（検証担当による補足。実装セッション終了後の検証結果）
+- 実装セッションは非対話モードでコマンド実行が承認待ちとなり、pytest・npm・mysql を実行できなかった。
+  コード作成のみ完了し、検証は検証担当（本タスクの実行者）が別途実施した。
+- 検証結果（実 MySQL 8.0.46、127.0.0.1:3306、DB subscriptions_test / subscriptions_dev）：
+  - pytest：初回 20 passed（実装セッションの言う「22 件」は誤り。パラメータ化分の数え間違い）
+  - npm run build：成功
+  - curl スモーク：成功（monthly_equivalent_total 2963.3、annual_total 35560）
+- その後のレビュー指摘の修正でテストは 26 件に増え、再テストで 26 passed。詳細は logs/fix.log、logs/pytest.log、logs/build.log、logs/スモーク結果.log を参照。
+- 環境の注意：作業途中で VM が再起動し、/tmp の MySQL（ソケット /tmp/mysqlrun/mysql.sock）が消滅した。
+  apt キャッシュに残っていた mysql-server-8.0 8.0.46 の deb から再インストールし、手動で mysqld を
+  起動し直して検証を続けた（portfolio ユーザー・DB を再作成）。この経緯は logs/検証結果.md にも記載する。
