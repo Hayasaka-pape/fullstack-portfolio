@@ -44,5 +44,5 @@ FastAPI + React（TypeScript）のポートフォリオ集。全16作を作品�
 
 ## 進捗
 - 完了：taskboard, booking, shop, blog, expense, invoice, job-tracker, readlist,
-  habit, subscriptions, matchday, football-stats（12/16）
-- 構築中：live-board, graphql-api, csv-analyzer, mission-control
+  habit, subscriptions, matchday, football-stats, live-board, graphql-api,
+  csv-analyzer, mission-control（16/16）
