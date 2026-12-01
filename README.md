@@ -43,6 +43,6 @@ FastAPI + React（TypeScript）のポートフォリオ集。全16作を作品�
   `企画書-第16作-mission-control.md`（本ブランチに収録）
 
 ## 進捗
-- 完了：taskboard, booking, shop, blog, expense, invoice, job-tracker, readlist
-- 構築中：habit, subscriptions, matchday, football-stats, live-board, graphql-api,
-  csv-analyzer, mission-control
+- 完了：taskboard, booking, shop, blog, expense, invoice, job-tracker, readlist,
+  habit, subscriptions, matchday, football-stats（12/16）
+- 構築中：live-board, graphql-api, csv-analyzer, mission-control
