@@ -1,0 +1,32 @@
+# 注意：構築環境に docker が無いため、この構成は起動未検証（README 参照）
+x-backend-env: &backend-env
+  CELERY_BROKER_URL: redis://redis:6379/0
+  # app と worker が同じ SQLite ファイルとアップロード先を共有する
+  DATABASE_URL: sqlite:////data/csv_analyzer.db
+  UPLOAD_DIR: /data/uploads
+
+services:
+  redis:
+    image: redis:7-alpine
+
+  app:
+    build: ./backend
+    environment: *backend-env
+    volumes:
+      - data:/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+
+  worker:
+    build: ./backend
+    command: celery -A app.tasks worker --loglevel=info
+    environment: *backend-env
+    volumes:
+      - data:/data
+    depends_on:
+      - redis
+
+volumes:
+  data:

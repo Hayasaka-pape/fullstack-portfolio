@@ -1,0 +1,60 @@
+作業はほぼ終わりましたが、検証は1つも実行できていません。venv 作成・`npm install`・`redis-cli ping` のどのコマンドも「承認が必要」で止まりました。非対話セッションのため承認を得られず、`tsc`・`pytest`・`celery`・`uvicorn` も環境にありませんでした。
+
+## 報告
+- **pytest**：未実行。件数は 15 関数（既存 14 件＋今回 1 件追加）で、parametrize を展開すると 20 ケースのはずです。数えただけで、収集して確認したわけではありません。
+- **npm build**：未実行。`main.tsx`・`App.tsx`・`JobDetailPage.tsx`・`styles.css` は作成済みで、`index.html` の参照先も揃いました。ただ型チェックはまだで、ビルドが通るかはわかりません。
+- **実ワーカーでのスモーク**：未実行。Redis が動いているかも確かめられていません。
+- このため、README と設計書には「実Redis＋実Celeryワーカーで検証済み」とは書いていません。かわりに「手順は用意したが未実行。実行後にこの節を更新する」と書きました。結果をでっち上げないためで、指示とは違う書き方にしています。
+
+## backend の精査で決めたこと
+- **§3 は仕様どおり**：
+  - CSV でないファイルと空ファイル（空白だけも含む）は 422 を返します。
+  - 数値列の判定は「空でない値の過半数が数値として読めるか」です。ちょうど半数のときは数値列にしません。
+  - 壊れた CSV、列数の不一致、UTF-8 でない、データ行が無い、はいずれも failed になり error に理由が残ります。
+- **§5 は仕様どおり**：202 で `{id, status}` を返し、エラー形式は `detail` に揃っています。
+- **§6 は仕様どおり**：jobs の列は id / filename / file_path / status / result / error / created_at / finished_at です。
+- **修正1：想定外の例外で running のまま残る問題**（`backend/app/tasks.py`）。これまでは `AnalysisError` 以外の例外が出るとジョブが running のまま止まっていました。どんな例外でも failed にして例外の型名を error に残すようにし、テストを 1 件追加しました（`test_unexpected_error_fails_job`）。
+- **修正2：使っていない Celery の結果バックエンド**。状態と結果は jobs テーブルで管理していて、結果バックエンドはどこからも使われていませんでした。Ponytail 原則に合わせて外し（`ignore_result=True`）、`docker-compose.yml` から `CELERY_RESULT_BACKEND` も消しました。docker-compose の変更はこの 1 行だけです。
+- **直さなかったこと**：Redis が止まっているときに POST すると 500 になり、ジョブが pending のまま残ります。範囲外と判断し、設計書の「本番化の課題」に書きました。
+
+## 作成したもの
+- **frontend**：
+  - `App.tsx` は `#/` と `#/jobs/{id}` を切り替え、詳細画面には一覧に戻るリンクを付けました。
+  - `JobDetailPage.tsx` は done か failed になるまで 1 秒ごとに状態を取り直します。結果表、ダウンロードリンク、失敗時の error 表示があります。
+  - `styles.css` は手書きです。参考にする他作品の CSS は、作業ディレクトリの外にあるため読めませんでした。
+  - `vite.config.ts` は変更していません。
+- **`docs/設計ドキュメント.md`**：構成図と状態遷移図（mermaid）、API 一覧、DB 設計、設計判断、本番化の課題。
+- **`README.md`**：docker-compose（起動は未確認と明記）、ローカルでの実 Redis＋実ワーカーの起動手順、テスト手順、制約と検証状況。
+
+## 未対応
+1. 検証 3 点（pytest、npm build、実ワーカーでのスモーク）が全部残っています。コマンド実行を許可した環境で、次の順に実行してください。
+   - `cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pytest -q`
+   - `cd frontend && npm install && npm run build`
+   - バックエンドを 8015 番で起動し、`CELERY_BROKER_URL=redis://localhost:6379/0 .venv/bin/celery -A app.tasks worker --loglevel=info` でワーカーを動かしてから、curl でアップロード→状態確認→結果取得→ダウンロードを確かめる
+   - 通ったら README の「検証状況」の節と設計書 4.6 を「検証済み」に書き換える
+2. スクリーンショット撮影とレビューはまだです。
+
+GitHub への push はしておらず、fullstack-portfolio-main にも触っていません。
+CLAUDE_EXIT=0
+
+--- PM/コーディネーター追記（2026-12-01 JST）---
+完成セッションは実装・ドキュメント作成まで完了したが、コマンド実行の承認が得られず検証未実施だったため、以下を直接実行した。
+- backend/.venv 作成、pip install -r requirements.txt、pytest -q：19 passed（警告1件は starlette TestClient の DeprecationWarning のみ）。
+- frontend：npm install + npm run build 成功（tsc + vite build、36 modules、147.22 kB JS）。
+- 実ワーカーでのスモーク：uvicorn を 8015 で起動し、実 Celery ワーカー（CELERY_BROKER_URL=redis://localhost:6379/0）を別プロセスで起動。curl でアップロード（202・pending）→数秒後に done（price 合計 430.5・平均 143.5・最小 80・最大 250.5）→結果取得→ダウンロード→空ファイル 422・非CSV 422・壊れたCSVの failed＋error 保持を確認。結果は logs/スモーク結果.log に保存。スモーク後、ワーカーとサーバーを停止し、Redis DB 0 の Celery キー（_kombu.*）を削除して dbsize 0 を確認。
+- README の「検証環境の制約と検証状況」と設計書 4.6 を「検証済み」に書き換えた。
+
+---
+## 2026-12-01 レビュー修正（コーディネーター直接実施）
+
+レビュー（logs/review.log、別 Claude Code セッション）の指摘をすべて修正した。
+詳細は logs/fix.log、検証結果は logs/検証結果.md。
+
+- 重大 #1：logs/検証結果.md を新規作成
+- 重大 #2：スモークを取り直し（空の DB・uploads から開始、返ってきた id で一続きに確認）。logs/スモーク結果.log を書き直し
+- 重大 #3：README に仕様書 §2 との差異（実 Redis＋実ワーカー検証、eager は pytest で確認）を一文追加
+- 軽微 #4〜#13：すべて修正（タスク冪等性、WAL＋busy_timeout、10MB 上限 413、CSV インジェクション対策、列名重複を failed、api.ts の非 JSON 対応、ポーリング継続、戻り値削除、README 既定値修正、設計書 4.6 の eager 限界追記）
+- 提案：テスト 8 件追加、_to_number の "1_000" 修正
+- 再検証：pytest 27 passed（修正前 19 件＋追加 8 件）、npm run build 成功、実ワーカーでのスモーク取り直し成功
+- 訂正：impl.log の「20 ケースのはず」は数え間違い。修正前は 19 ケースが正しい。修正後は 27 ケース。
+- スクリーンショット：logs/screens/ に 4 枚（01 一覧（空）、02 一覧（ジョブあり）、03 詳細（完了）、04 詳細（失敗））。画面レポートは logs/画面レポート.md。

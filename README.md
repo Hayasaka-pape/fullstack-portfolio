@@ -1,48 +1,103 @@
-# fullstack-portfolio
+# CSV Analyzer（非同期 CSV 集計ジョブ）
 
-FastAPI + React（TypeScript）のポートフォリオ集。全16作を作品ごとのブランチに収録。
-企画・仕様・受入はPM（AI）が担当し、実装とレビューは Claude Code の別セッション同士で
-行うAI駆動開発で構築した。各作品に設計ドキュメントと画面レポート（スクリーンショット付き）がある。
+CSV をアップロードすると、列ごとの基本統計（件数・ユニーク数、数値列なら合計・平均・
+最小・最大）を **Celery + Redis** でバックグラウンド集計する Web アプリ。
+ジョブは `pending → running → done / failed` と遷移し、結果は SQLite に保存する。
+集計結果は画面表示と CSV ダウンロードで確認できる。
 
-## 作品一覧（ブランチ名 = 作品名）
+- バックエンド：FastAPI / Celery / SQLAlchemy 2.0 / SQLite / pytest
+- フロントエンド：Vite + React + TypeScript（UI フレームワークなし）
+- 設計の詳細：[docs/設計ドキュメント.md](docs/設計ドキュメント.md)
 
-### 第1弾：技術の見せ場（SQLite）
-| ブランチ | 作品 | 見せる力 |
+## 画面
+- `#/`：CSV アップロード＋ジョブ一覧（未完了のジョブがある間は一覧を自動更新）
+- `#/jobs/{id}`：ジョブ詳細（状態、結果表、CSV ダウンロード、失敗理由。完了までポーリング）
+
+## 起動手順
+
+### A. docker-compose（app + worker + Redis）
+
+```bash
+docker compose up --build
+```
+
+API は http://localhost:8000 で起動する。app と worker は名前付きボリューム `data` で
+SQLite ファイルとアップロード先を共有する。
+
+> **注意：docker-compose での起動は未確認。** 構築環境に docker が無いため、
+> `docker-compose.yml` と `backend/Dockerfile` は動作確認していない。
+> フロントエンドはコンテナに含めていないので、下記 B の手順で起動する。
+
+### B. ローカル開発（実 Redis＋実 Celery ワーカー）
+
+前提：Python 3.12、Node.js、Redis が `localhost:6379` で起動していること。
+ターミナルを 3 つ使う。
+
+```bash
+# 1. バックエンド API
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+CELERY_BROKER_URL=redis://localhost:6379/0 .venv/bin/uvicorn app.main:app --port 8000
+
+# 2. Celery ワーカー（別ターミナル。--concurrency=1 は
+#    複数ワーカープロセスによる SQLite 書き込み競合を避けるため）
+cd backend
+CELERY_BROKER_URL=redis://localhost:6379/0 .venv/bin/celery -A app.tasks worker --loglevel=info --concurrency=1
+
+# 3. フロントエンド（別ターミナル）
+cd frontend
+npm install
+npm run dev
+```
+
+http://localhost:5173 を開く。Vite の開発サーバーが `/api` を `localhost:8000` に転送する。
+API と ワーカーは同じ `backend/csv_analyzer.db` と `backend/uploads/` を使う
+（`DATABASE_URL` / `UPLOAD_DIR` で変更可）。
+
+### 環境変数
+
+| 変数 | 既定値 | 用途 |
 |---|---|---|
-| taskboard | チームタスク管理 | 認証・権限、CRUD＋フィルタ＋ページング |
-| booking | 予約システム | 二重予約の防止（DB制約＋トランザクション） |
-| shop | ミニEC | 在庫の整合性、注文時点の価格スナップショット |
-| blog | ブログ／CMS | 下書き／公開の状態遷移、N+1回避 |
-| expense | 家計簿 | SQL集計（GROUP BY）、CSVエクスポート |
+| `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Celery ブローカー |
+| `DATABASE_URL` | `sqlite:///backend/csv_analyzer.db`（backend/ からの相対パスを絶対パスに解決） | ジョブの保存先 |
+| `UPLOAD_DIR` | `backend/uploads` | アップロード CSV の保存先 |
+| `CELERY_TASK_ALWAYS_EAGER` | 未設定 | `1` でワーカーを使わず同期実行（テスト用） |
 
-### 実用編：実際に使える道具（スタックを作品ごとに変更）
-| ブランチ | 作品 | スタック |
-|---|---|---|
-| invoice | 請求書・見積書メーカー | PostgreSQL |
-| job-tracker | 応募・選考管理 | SQLite |
-| readlist | あとで読むリスト | MongoDB |
-| habit | 習慣トラッカー | SQLite |
-| subscriptions | サブスク管理 | MySQL |
+## curl での動作確認
 
-### 第3弾：サッカー観戦＋評価枠
-| ブランチ | 作品 | スタック |
-|---|---|---|
-| matchday | サッカー観戦プランナー | PostgreSQL |
-| football-stats | 順位表ジェネレーター | PostgreSQL（集計SQL） |
-| live-board | 実況ボード | WebSocket + Redis |
-| graphql-api | GraphQLレシピAPI | Strawberry GraphQL |
-| csv-analyzer | 非同期CSV集計ジョブ | Celery + Redis |
+```bash
+curl -F "file=@sample.csv" http://localhost:8000/api/jobs        # → {"id":1,"status":"pending"}
+curl http://localhost:8000/api/jobs/1                              # → status が running → done
+curl http://localhost:8000/api/jobs                                # 一覧
+curl -OJ http://localhost:8000/api/jobs/1/download                 # job-1-summary.csv
+```
 
-### 全体管理
-| ブランチ | 作品 | スタック |
-|---|---|---|
-| mission-control | 取り組み全体の管理ダッシュボード | PostgreSQL |
+## テスト
 
-## 企画書
-- `企画書-5本セット.md` / `企画書-実用編5本.md` / `企画書-第3弾5本とスタック方針.md` /
-  `企画書-第16作-mission-control.md`（本ブランチに収録）
+```bash
+cd backend
+.venv/bin/pytest -q
+```
 
-## 進捗
-- 完了：taskboard, booking, shop, blog, expense, invoice, job-tracker, readlist,
-  habit, subscriptions, matchday, football-stats（12/16）
-- 構築中：live-board, graphql-api, csv-analyzer, mission-control
+テストは `CELERY_TASK_ALWAYS_EAGER=1`（conftest.py で設定）でタスクを同期実行し、
+一時ディレクトリの SQLite を使う。Redis もワーカーも不要。
+アップロード→done と統計値の正しさ、集計中が running であること、空ファイル・非 CSV の 422、
+壊れた CSV と想定外の例外で failed＋error 保持、一覧、404、ダウンロード内容と 409 を検証する。
+
+フロントエンドのビルド：
+
+```bash
+cd frontend
+npm run build
+```
+
+## 検証環境の制約と検証状況
+
+- **検証済み（2026-12-01 JST、実 Redis 127.0.0.1:6379＋実 Celery ワーカー）**：pytest 27件全PASS（eager モード）、フロント `npm run build` 成功（tsc + vite build、36 modules）、実ワーカーでのスモーク成功（アップロード→pending→done、結果の数値・ダウンロード・空ファイル 422・非CSV 422・壊れたCSVの failed＋error 保持を確認。logs/スモーク結果.log）。詳細は logs/検証結果.md。
+- **仕様書との差異**：仕様書 §2 は「eager モードでスモークし、実 Redis・実ワーカーでは検証できていない旨を明記せよ」としていたが、実際は実 Redis＋実ワーカーで検証した（eager より強い検証）。eager モード自体の動作は pytest（`CELERY_TASK_ALWAYS_EAGER=1`）で確認しているため、eager スモークは別途実施していない。
+- **docker-compose**：構築環境に docker が無いため起動未確認。
+- pytest は eager モードのため、ブローカー経由の受け渡しと別プロセスワーカーの挙動は pytest の範囲外だが、実ワーカーでのスモークで確認済み（詳細は設計ドキュメント 4.6）。
+
+## やらないこと
+認証、ジョブのキャンセル・リトライ、巨大ファイルのストリーミング処理、グラフ可視化、pandas の導入。

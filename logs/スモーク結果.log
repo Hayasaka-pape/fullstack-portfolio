@@ -1,0 +1,35 @@
+=== csv-analyzer スモーク（2026-12-01 JST、取り直し）===
+--- 実行コマンド ---
+DATABASE_URL=sqlite:////tmp/ca-smoke/smoke.db UPLOAD_DIR=/tmp/ca-smoke/uploads CELERY_BROKER_URL=redis://localhost:6379/0 .venv/bin/uvicorn app.main:app --port 8015
+DATABASE_URL=sqlite:////tmp/ca-smoke/smoke.db UPLOAD_DIR=/tmp/ca-smoke/uploads CELERY_BROKER_URL=redis://localhost:6379/0 .venv/bin/celery -A app.tasks worker --loglevel=warning --concurrency=1
+--- 接続先 ---
+実 Redis 127.0.0.1:6379 DB 0（Celery ブローカー）。実 Celery ワーカーで実行（eager モードではない）
+--- 注意 ---
+前回のスモークログは、アップロードで返った id と状態確認・ダウンロードの id がずれており、1件のジョブを一続きで確認できていなかった（レビュー指摘 #2）。今回は DB・uploads を空の状態から始め、返ってきた id をそのまま使って確認した。
+--- 結果 ---
+--- アップロード data.csv ---
+{"id":1,"status":"done"}
+job_id=1
+--- 直後の状態確認（pending のはず） ---
+{"id":1,"filename":"data.csv","status":"done","error":null,"created_at":"2026-11-30T22:42:01.272381","finished_at":"2026-11-30T22:42:02.084956","result":{"rows":3,"columns":[{"name":"name","count":3,"unique":3,"numeric":false,"sum":null,"mean":null,"min":null,"max":null},{"name":"price","count":3,"unique":3,"numeric":true,"sum":430.5,"mean":143.5,"min":80,"max":250.5},{"name":"qty","count":3,"unique":3,"numeric":true,"sum":8,"mean":2.6666666666666665,"min":1,"max":4}]}}
+--- 3秒後の状態確認と結果取得（done のはず） ---
+{"id":1,"filename":"data.csv","status":"done","error":null,"created_at":"2026-11-30T22:42:01.272381","finished_at":"2026-11-30T22:42:02.084956","result":{"rows":3,"columns":[{"name":"name","count":3,"unique":3,"numeric":false,"sum":null,"mean":null,"min":null,"max":null},{"name":"price","count":3,"unique":3,"numeric":true,"sum":430.5,"mean":143.5,"min":80,"max":250.5},{"name":"qty","count":3,"unique":3,"numeric":true,"sum":8,"mean":2.6666666666666665,"min":1,"max":4}]}}
+--- ダウンロード（同じ id） ---
+﻿column,count,unique,numeric,sum,mean,min,max
+name,3,3,False,,,,
+price,3,3,True,430.5,143.5,80,250.5
+qty,3,3,True,8,2.6666666666666665,1,4
+
+--- 空ファイル 422 ---
+{"detail":"空のファイルはアップロードできません"}
+[HTTP 422]
+--- 非CSV（.txt）422 ---
+{"detail":"CSV ファイル（拡張子 .csv）をアップロードしてください"}
+[HTTP 422]
+--- 壊れたCSV（列数不一致）→ failed ---
+{"id":2,"status":"pending"}
+{"id":2,"filename":"broken.csv","status":"failed","error":"2 行目の列数が 3 です（ヘッダーは 2 列）","created_at":"2026-11-30T22:42:05.450021","finished_at":"2026-11-30T22:42:05.457550","result":null}
+SMOKE_EXIT=0
+
+--- 補足（pending について）---
+今回の取り直しではワーカーの処理が速く、アップロードの応答時点で既に done だったため、pending の瞬間はこのログでは捉えられていない。pending が返ることは前回のスモーク（アップロード応答 {"id":1,"status":"pending"}）と pytest の test_job_is_running_while_analyzing で確認済み。

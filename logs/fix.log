@@ -1,0 +1,100 @@
+# csv-analyzer レビュー指摘修正ログ
+
+日付：2026-12-01 JST
+レビュー：logs/review.log（別 Claude Code セッション）。重大 3 件、軽微 10 件（#4〜#13）、提案。
+修正：コーディネーターが直接実施（修正セッションは別途立てず、指摘が小粒なため）。
+
+## 重大
+
+### #1 README が参照する logs/検証結果.md が存在しない
+- 対応：本ファイルと並ぶ `logs/検証結果.md` を新規作成（pytest 27 件、build、実ワーカー
+  スモーク、eager の位置づけ、未検証項目を記載）。
+
+### #2 スモークログのジョブ id がずれている
+- 問題：アップロードで返った id 2 に対し、状態確認・ダウンロードは jobs/1 を見ていた。
+  jobs/1 は前回分の DB に残っていたジョブで、1 件のジョブを一続きで確認できていなかった。
+- 対応：DB・uploads を空の状態（/tmp/ca-smoke）から始め、返ってきた id をそのまま使って
+  アップロード→状態確認→ダウンロードを確認し、`logs/スモーク結果.log` を書き直した。
+  （job 1: data.csv → done、数値・ダウンロード確認。job 2: 壊れた CSV → failed）
+  補足：取り直しではワーカーが速く pending の瞬間は捉えられなかったため、その旨を
+  ログ末尾に明記した。pending 自体は前回スモークと pytest で確認済み。
+- 再発防止：スモーク手順として「DB と uploads を空にしてから始める」を
+  検証結果.md にも残した（設計ドキュメント 4.6 の記述は既存のまま）。
+
+### #3 仕様書 §2 の eager スモーク要求と実態の不一致
+- 対応：README「検証環境の制約と検証状況」に一文を追加。
+  実 Redis＋実ワーカーで検証したこと（eager より強い）、eager 自体は pytest で確認して
+  いるため eager スモークは別途実施していないこと。
+
+## 軽微
+
+### #4 タスクの冪等性なし
+- `tasks.py` 冒頭にガード追加：`if job is None or job.status != "pending": return`。
+  存在しないジョブ・処理済みジョブへの再投入は何もしない。
+- テスト追加：`test_task_with_missing_job_does_nothing`、`test_task_with_done_job_does_not_rerun`。
+- 注意：eager では `task_eager_propagates=False` のため、このガードの例外はテストで
+  隠れる。設計ドキュメント 4.6 に限界として追記（#13 とあわせて）。
+
+### #5 SQLite 共有の説明が不正確・WAL 未設定
+- `db.py` のコメントを修正（check_same_thread=False はスレッドプール用。プロセス共有の
+  話ではない）。
+- `event.listens_for(engine, "connect")` で `PRAGMA journal_mode=WAL` と
+  `PRAGMA busy_timeout=10000` を設定（SQLite のときのみ）。
+- README のワーカー起動例に `--concurrency=1` を追加（複数プロセスの書き込み競合を回避）。
+
+### #6 アップロードのサイズ上限なし
+- `MAX_UPLOAD_BYTES = 10MB` を追加。超えたら 413（「ファイルが大きすぎます（上限 10MB）」）。
+- テスト：monkeypatch で上限を 100 にして 101 バイトを送り 413 を確認。
+
+### #7 ダウンロード CSV のインジェクション対策なし
+- `_download_cell()` を追加。列名の先頭が `= + - @` またはタブ・CR のとき `'` を前置。
+- テスト：列名 `=HYPERLINK(1)` が `'＝HYPERLINK(1)` として出ることを確認。
+
+### #8 列名の重複を許している
+- `analyzer.py` でヘッダーの重複を `AnalysisError("列名が重複しています")` とした（failed 扱い）。
+- テスト：`a,a` の CSV が failed になることを確認。
+
+### #9 api.ts が res.ok を見る前に res.json() している
+- `res.json().catch(() => ({}))` に変更。JSON でないエラー応答でも SyntaxError にならず、
+  `HTTP <status>` のエラーになる。
+
+### #10 ポーリングが一度のエラーで止まる
+- JobDetailPage：error を effect の依存に追加し、エラー時も再試行する。job があるときの
+  エラーは補足表示にとどめ、画面全体をエラーに置き換えない。
+- JobListPage：error を effect の依存に追加し、エラー時も再試行する。
+
+### #11 タスクの戻り値が不要
+- `analyze_csv` の `-> str` と `return job.status` を削除（`-> None`）。
+  `ignore_result=True` のため戻り値は使われない。
+
+### #12 README の環境変数の既定値が間違っている
+- `DATABASE_URL` の既定値を「`sqlite:///backend/csv_analyzer.db`（backend/ からの相対パスを
+  絶対パスに解決）」と明記。
+
+### #13 設計ドキュメント 4.6 に eager の限界が2つ足りない
+- (a) eager ではタスクがリクエスト処理スレッド内で同期実行され、POST の応答レイテンシに
+  集計時間が含まれる。(b) `task_eager_propagates=False` のため try の外側の例外が
+  テストでは隠れる。両方を 4.6 に追記。
+- 設計ドキュメント §5 のファイルサイズの課題も更新（10MB 上限は実装済み、
+  ストリーミングは未実装）。
+
+## 提案（採用したもの）
+
+- テスト追加：pending ジョブのダウンロード 409、存在しないジョブへのタスク投入、
+  BOM のみファイルの failed、列名重複の failed。
+- `test_unexpected_error_fails_job` に `job["result"] is None` を追加。
+- `_to_number` が `"1_000"` を数値として読む問題を修正（`_` を含む値は非数値）。
+  テスト追加。
+- `Number` 型の重複定義（analyzer.py / schemas.py）は現状維持（意図的な分離のため）。
+
+## 提案（採用しなかったもの）
+
+- なし（すべて採用または現状維持と判断。現状維持のものは理由を上に記載）。
+
+## 再検証（修正後）
+
+- pytest：**27 passed**（修正前 19 件＋追加 8 件）、警告 1 件（starlette TestClient のみ）
+- npm run build：成功（36 modules、147.34 kB JS）
+- 実ワーカーでのスモーク：取り直し成功（logs/スモーク結果.log）
+- 訂正：impl.log にある「20 ケースのはず」は数え間違いで、修正前は 19 ケースが正しい。
+  検証結果.md にも訂正を記載した。
