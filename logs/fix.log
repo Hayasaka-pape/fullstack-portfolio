@@ -1,0 +1,31 @@
+# 修正ログ：live-board（レビュー指摘への対応、2026-12-01 JST）
+
+レビュー：logs/review.log（Claude Code 別セッション）。重大3件・軽微9件・提案4件。
+
+## 対応済み
+
+- 重大1（履歴読み出しと subscribe の順序逆転で投稿を取りこぼす）：backend/app/main.py の board_ws を「存在確認 → SUBSCRIBE → 履歴読み出し → history 送信」に変更。設計書 §4 の手順も書き直し。フロントはコメント id で重複を除く実装が既にあったため、重複配信は問題にならない。
+- 重大2（接続開始処理が try/finally の外）：pubsub 作成直後から try に入れ、_cleanup() は relay 未作成でも安全に動く形にした。存在しないボード（4404）の経路でも finally が走るが、srem・publish は無害な no-op になる。
+- 重大3（README が存在しない logs/検証結果.md を参照）：logs/検証結果.md を作成した。
+- 軽微4（shield タスクの参照切れと CancelledError の握りつぶし）：後片付けタスクをモジュールレベルの _background_tasks set に保持し、完了時に discard するようにした。CancelledError の握りつぶしは残し、理由（TestClient の __exit__ から伝播させないため。後片付け自体は shield 内で完了）をコメントに明記した。提案A（anyio CancelScope への置き換え）は見送り。shield で検証済みの動作を変える理由が無いため。
+- 軽微5（srem・人数通知の例外で購読クローズまで到達しない）：srem + publish_presence を try/except（RedisError → logger.exception）で囲み、unsubscribe/aclose は必ず通るようにした。`except (asyncio.TimeoutError, Exception)` は `except Exception` に簡素化した。
+- 軽微6（body・name が文字列でなくても受け付ける）：isinstance(str) 判定を追加。文字列でない body は「本文を入力してください」、文字列でない name は「不正なメッセージです」を返す。
+- 軽微7（db.py の check_same_thread 冗長）：削除した。削除後に pytest 13件全PASS・スモーク成功で確認した。
+- 軽微8（ドキュメント・ログの不一致）：設計書 §4（接続順序・後片付け順序・relay ポーリング方式の理由）・§5（キー名プレフィックス）・§7（検証状況）を追記。README に仕様書 §2 との差分（fakeredis→実 Redis）と docker-compose 6379 衝突注意を追記。スモークログに実行コマンド・接続先（DB 14）・curl 結果を記録した。impl.log の「実サーバーでも再現」の記述は推定だったため、訂正を impl.log に追記した。
+- 軽微9（テストの欠け）：test_invalid_messages_get_error_and_connection_stays_open、test_long_name_is_truncated_to_50_chars、test_startup_does_not_stop_when_redis_is_down（別プロセスで Redis ダウン時の起動を確認）を追加。合計 10件 → 13件。
+- 軽微10（フロントの古い接続の close イベントが状態を上書き）：BoardView.tsx の cleanup で `ws.onclose = null` にしてから `ws.close()` するようにした。
+- 軽微11（redis の下限バージョン）：requirements.txt を `redis>=8.2`（検証済み版）に引き上げた。
+- 軽微12（共有 Redis のキー衝突とスモークの DB 0 汚染）：キーに `live-board:` プレフィックスを追加（`live-board:board:{id}:comments` 等）。テストのキー参照も更新。スモークは DB 14 で実行し、終了後に FLUSHDB（dbsize 0 を確認）。DB 0 に残っていた旧キー `board:2:recent` は削除済み。
+
+## 見送り（理由つき）
+
+- 提案A（後片付けを anyio CancelScope(shield=True) に置き換え）：見送り。asyncio.shield で検証済み（pytest 5回連続全PASS・実サーバースモーク成功）の動作を変える理由が無い。wait_scard のポーリング待ちも残す（TestClient の __exit__ 復帰より shield 内クリーンアップ完了が遅れるため）。
+- 提案B（WS の Origin チェック）：見送り。認証が無い現状の影響は小さく、仕様外。設計書 §6 に本番化の課題として記載した。
+- 提案C（本文長の上限）：見送り。仕様外のため。設計書 §6 の本番化の課題に記載済み。
+- 提案D（docker-compose のボリューム・6379 公開）：ボリューム追加は見送り（起動未確認の compose を広げない）。6379 の衝突注意は README に一言追加した。
+
+## 修正後の検証
+
+- pytest 13件全PASS（5回連続実行。警告は starlette TestClient の DeprecationWarning のみ。途中で出た RuntimeWarning「PubSub.aclose was never awaited」はコルーチンの遅延生成に直して解消し、5回連続で再発なし）
+- frontend `npm run build` 成功（tsc + vite build、31 modules）
+- 実サーバースモーク成功（uvicorn 8013 + 実 Redis DB 14、SMOKE OK。logs/スモーク結果.log）

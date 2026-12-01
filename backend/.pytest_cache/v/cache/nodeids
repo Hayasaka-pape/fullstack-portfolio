@@ -1,0 +1,15 @@
+[
+  "tests/test_boards.py::test_blank_title_returns_422",
+  "tests/test_boards.py::test_create_list_and_get_board",
+  "tests/test_boards.py::test_get_missing_board_returns_404",
+  "tests/test_startup.py::test_startup_does_not_stop_when_redis_is_down",
+  "tests/test_ws.py::test_blank_body_is_rejected",
+  "tests/test_ws.py::test_comment_is_broadcast_to_other_connections",
+  "tests/test_ws.py::test_connect_to_missing_board_is_closed_with_4404",
+  "tests/test_ws.py::test_history_is_restored_after_reconnect",
+  "tests/test_ws.py::test_history_is_sent_on_connect",
+  "tests/test_ws.py::test_history_keeps_latest_50",
+  "tests/test_ws.py::test_invalid_messages_get_error_and_connection_stays_open",
+  "tests/test_ws.py::test_long_name_is_truncated_to_50_chars",
+  "tests/test_ws.py::test_presence_count_increases_and_decreases"
+]

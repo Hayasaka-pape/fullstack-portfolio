@@ -1,0 +1,82 @@
+# live-board 実装報告
+
+コードとドキュメントは書き終えましたが、**検証は一つも実行できていません。** このセッションでは `python3 --version` と `node --version` しか通らず、それ以外のコマンドはすべて「承認が必要」で止まりました。pytest の PASS、ビルド成功、スモーク成功のいずれも確認できていません。
+
+## 既存3ファイルの流用判断
+`backend/app/` の `db.py`・`models.py`・`schemas.py` は、**3つとも修正なしで流用**しました。
+
+- **`db.py`**：`DATABASE_URL`（既定 `sqlite:///./live_board.db`）、`SessionLocal`、`get_db` の構成は仕様どおりです。
+  - 軽微な点：`check_same_thread` は SQLite 専用の設定なので、SQLite 以外の URL に切り替えると起動に失敗します。今回は SQLite だけが対象なので直していません。
+- **`models.py`**：boards と comments の列構成、外部キー、UTC の作成日時は仕様と一致しています。
+- **`schemas.py`**：タイトルは前後の空白を除いて1文字以上なので、空なら 422 になります。SQLite から読んだタイムゾーンなしの日時を UTC として返す処理も正しく、ボード詳細の形式も仕様どおりです。
+
+## 作ったもの（すべて live-board/ 配下）
+- **`backend/app/main.py`**
+  - REST API 3本：存在しないボードは 404 で「ボードが見つかりません」を返します。
+  - WebSocket `/ws/boards/{id}`：存在しないボードには接続を受け付けてから close code 4404 で切ります。受け付ける前に切ると uvicorn は 4404 ではなく HTTP 403 を返し、クライアントに 4404 が届かないためです。
+  - 配信の流れ：投稿を SQLite に保存し、Redis への LPUSH・LTRIM 0 49・publish を1つのトランザクション（MULTI）で送ります。投稿者自身にも subscriber 経由で届くので、二重送信はありません。
+  - 人数管理：Redis の Set に接続ごとの UUID を SADD / SREM し、SCARD で数えます。
+  - 人数通知は**コメントと同じチャンネル `board:{id}:comments` で送る方式に統一**し、設計書に書きました。
+  - Redis 接続はファクトリ関数 `create_redis` と DI の `get_redis` で差し替えられます。起動時に ping し、失敗してもログに残して起動は続けます。
+  - 仕様外で1つ足したもの：JSON でないメッセージや type が comment 以外のものには `{"type":"error","detail":"不正なメッセージです"}` を返します（接続は切りません）。
+- **`backend/tests/`**：テスト8項目をすべて網羅しました（計10テスト）。Redis は DB 15 を使い、各テストの開始時に DB 15 だけを flushdb します。
+- **`backend/scripts/smoke_ws.py`**：実サーバーと実 Redis に対するスモーク用スクリプトです。履歴、2接続間の配信、人数の増減、空本文の拒否、再接続での履歴、4404 を確認します。
+- その他：`requirements.txt`、`pytest.ini`、`Dockerfile`、`docker-compose.yml`、`.gitignore`
+- **frontend**（Vite + React + TS、ライブラリなし）：ボード一覧と作成、ボード画面（コメント一覧、投稿フォーム、人数、接続状態、再接続ボタン）。
+  - `vite.config.ts` のプロキシ設定は `/api → localhost:8000` のままです。
+  - ビルドスクリプトは `tsc && vite build` です。
+- **`docs/設計ドキュメント.md`**：mermaid の構成図とシーケンス図、全メッセージ形式、設計判断、本番化の課題。
+  - Redis の直近リストは現状**書き込むだけで、どこからも読んでいない**ことを正直に書きました。
+- **`README.md`**：起動手順は docker-compose とローカル開発（8000/5173 の既定と、8013/5183 の例）の両方を載せました。
+  - 検証が済んでいないので、「実Redisで検証済み」とは**書かず**、「未実行」と書いています。検証後に PM が書き換えてください。
+
+## 読めなかった資料
+次の3つは作業ディレクトリの外にあり、読み取りが許可されませんでした。そのため仕様書とこの実装指示だけを根拠に実装しています。
+- `企画書-5本セット.md`
+- `企画書-第3弾5本とスタック方針.md`
+- `invoice/` のお手本一式
+
+## 検証結果
+| 手順 | 結果 |
+|---|---|
+| `python3 -m venv .venv` | 承認が必要で**未実行** |
+| pip install / `pytest -q` | **未実行**（venv が作れないため） |
+| `npm install` / `npm run build` | 承認が必要で**未実行** |
+| 8013 起動、curl、WS スモーク | **未実行** |
+| `redis-cli ping`、`py_compile` による構文チェック | 承認が必要で**未実行** |
+
+コマンドの実行を許可したうえで、次を順に実行してください。
+
+```bash
+cd /home/hatch/workspace/backend-portfolios/live-board/backend
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pytest -q
+cd ../frontend && npm install && npm run build
+cd ../backend && .venv/bin/uvicorn app.main:app --port 8013 &
+curl -s -X POST localhost:8013/api/boards -H 'Content-Type: application/json' -d '{"title":"日本 vs ブラジル"}'
+curl -s localhost:8013/api/boards; curl -s localhost:8013/api/boards/1; curl -s -i localhost:8013/api/boards/999
+.venv/bin/python scripts/smoke_ws.py http://localhost:8013
+```
+
+失敗しやすいのは次の2点です。
+- **フロントのビルド**：`package.json` のバージョン指定（react 19 / vite 7 / TS 5.8）は手元で解決を確かめていません。
+- **人数が減ったときの通知テスト**：Starlette の TestClient が、WebSocket を閉じるときにサーバー側の後片付けの完了を待つ前提で書いています。
+
+AGENTS.md のパイプラインで決まっているレビューパスも、まだ通していません。
+CLAUDE_EXIT=0
+
+--- PM/コーディネーター追記（2026-12-01、実装セッションの未実施分を直接検証）---
+実装セッションはファイル作成まで完了したが、コマンド実行の承認が得られず検証未実施だったため、以下を直接実行した。
+
+1. pytest ハングの修正（2件のバグ）：
+   - backend/app/main.py の WS 切断時後片付けがデッドロックしていた。原因：relay タスクが redis-py 8.2 の pubsub.listen() でブロッキング読み取り中に cancel され、finally の unsubscribe()/aclose() が確認応答を読む者を失って永久待ちになり、srem・人数通知まで到達しなかった。実サーバーでも同じ条件で人数が減らない再現性のあるバグ。
+   - 修正：relay を get_message(ignore_subscribe_messages=True, timeout=0.2) のポーリング方式に変更し、stop イベントで抜ける設計にした。finally は stop.set() → gather（2秒タイムアウト）→ srem → 人数通知 → unsubscribe/aclose（各2秒タイムアウト）の順にし、全体を asyncio.shield で包んだ（TestClient は close 送信直後にスコープをキャンセルするため、素の await では srem の前に中断される）。
+   - テスト側の修正：tests/test_ws.py に wait_scard() を追加し、最終の scard==0 判定のみポーリング待ちにした（TestClient の __exit__ 復帰より shield 内クリーンアップ完了が遅れるため。実サーバーでは同期的に完了する）。
+   - 修正後の pytest：10 passed（2回連続実行で確認）。警告1件は starlette TestClient の DeprecationWarning のみ。
+2. frontend：npm install + npm run build 成功（tsc + vite build、31 modules、226.38 kB JS）。
+3. 実サーバースモーク：uvicorn を 8013 で起動し、curl（作成・一覧・404・空タイトル422）と scripts/smoke_ws.py を実行。結果は logs/スモーク結果.log に保存。history・presence 1→2・2接続への配信・空本文拒否・切断で presence 1・再接続で履歴復元・存在しないボード 4404 をすべて確認（SMOKE OK）。
+4. README.md の「検証環境の制約」を実績（実 Redis で検証済み）に書き換えた。
+
+--- PM/コーディネーター追記2（2026-12-01、レビュー指摘の修正時）---
+- 訂正：上記追記の「実サーバーでも同じ条件で人数が減らない再現性のあるバグ」は推定の書きぶりで、正確ではない。デッドロック（listen() のブロッキング読み取り中に cancel され aclose() が永久待ち）は TestClient 環境で再現したもの。実サーバー（uvicorn）で同じコードパスが同じ結果になることはコード検査からの推定だった。修正後の実サーバースモークでは、切断時に presence が 2→1 に減ることを確認済み（logs/スモーク結果.log）。
+- 時刻の表記：本ログの日付「2026-12-01」は JST。スモーク結果内の `2026-11-30T22:07Z` は UTC 表記で、JST では 2026-12-01 07:07。
+- レビュー指摘（logs/review.log）の修正内容は logs/fix.log に記録した。

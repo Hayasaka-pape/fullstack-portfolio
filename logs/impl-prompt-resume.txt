@@ -1,0 +1,49 @@
+あなたはバックエンドポートフォリオ作品 live-board（WebSocket＋Redis ライブ実況ボード）の実装担当です。作業ディレクトリは /home/hatch/workspace/backend-portfolios/live-board です。現在あるのは仕様書（仕様書.md）のみです。仕様書をまず全文読んでください。共通規律は /home/hatch/workspace/backend-portfolios/企画書-5本セット.md、スタック方針は同 企画書-第3弾5本とスタック方針.md を読んでください。構成のお手本は /home/hatch/workspace/backend-portfolios/invoice/（backend/app/ 構成、frontend/src/ 構成、docker-compose.yml、docs/設計ドキュメント.md、README.md、logs/）です。
+
+## 環境（重要・仕様書§2よりタスク指示を優先）
+- Redis 実機が 127.0.0.1:6379 で起動中（redis-cli ping で PONG を確認済み）。**実Redisで検証すること。fakeredis は使わないこと。**仕様書§2の「fakeredisで検証し明記せよ」は環境が変わったため適用しない。README・設計書・logs には「実Redis（127.0.0.1:6379）で検証済み」と明記すること。
+- pytest も実Redisを使うこと。テスト用に REDIS_URL=redis://localhost:6379/15（DB 15）を使い、fixture でテスト開始時にそのDBだけ flushdb すること（他DBには触らない）。
+- ポート：開発・スモーク用はバックエンド 8013、フロント 5183 を使うこと（8000/5173 は他作品と衝突するため避ける）。ただし納品物の frontend/vite.config.ts のプロキシ設定（/api → localhost:8000）は変更しないこと。
+- docker は不在。docker-compose.yml は同梱してよいが起動確認は不要で、その旨を README に明記すること。
+- backend/.venv を作ること（python3 -m venv）。node v24、npm、python3.12 あり。
+
+## 実装要件（仕様書の全要件を満たすこと）
+- バックエンド：FastAPI、redis.asyncio、SQLAlchemy 2.0、SQLite、Pydantic v2、pytest。構成は invoice/backend/app/ にならい backend/app/main.py, db.py, models.py, schemas.py 等の最小構成。backend/requirements.txt、pytest.ini、Dockerfile、tests/ を作ること。
+- DB：boards（id, title, memo, created_at）、comments（id, board_id→boards, name, body, created_at）。DATABASE_URL 環境変数で切替可（既定 sqlite:///./live_board.db）。REDIS_URL 環境変数（既定 redis://localhost:6379）。
+- REST：GET/POST /api/boards、GET /api/boards/{id}（ボード情報＋直近コメント最大50件・古い順）。存在しないボードは 404。エラー形式は FastAPI 標準（detail）。タイトル空は 422。
+- WebSocket：WS /ws/boards/{board_id}。存在しないボードへの接続は close code 4404 で切断すること。
+  - 接続時に直近コメント最大50件（古い順）を {"type":"history","comments":[{id,name,body,created_at}, ...]} で送る。履歴は SQLite から読むこと（Redis の直近リストはキャッシュ用途。SQLite が正本）。
+  - クライアント→サーバー：{"type":"comment","name":"表示名","body":"本文"}。body が空・空白のみなら受け付けず {"type":"error","detail":"本文を入力してください"} を送り返し、保存・配信しない。name が空・空白のみなら "名無し" とする。
+  - 投稿コメントは SQLite に保存し、Redis にも LPUSH（キー board:{id}:recent、LTRIM 0 49 で直近50件保持）してから Redis pub/sub（チャンネル board:{id}:comments）に publish する。配信メッセージは {"type":"comment","id":...,"name":...,"body":...,"created_at":...}。
+  - 各接続は自分のボードのチャンネルを subscribe し、届いた comment をそのまま WebSocket へ送る。投稿者自身にも配信されること（subscriber 経由で一元化し、二重送信しないこと）。
+  - 接続中人数：Redis の Set（キー board:{id}:presence）に接続ごとの UUID を SADD し、切断時に SREM する。人数変化のたびに {"type":"presence","count":N} をそのボードの全接続へ通知する（Redis pub/sub の presence チャンネル board:{id}:presence を使うか、人数メッセージも同一チャンネルで送るかは実装で統一し設計書に書くこと）。SCARD で人数を数えること。
+  - Redis への接続は依存性注入／ファクトリ関数で差し替え可能にし、アプリ起動時に redis.ping() で接続確認して失敗時はログに残すこと（起動を止めない。ただしテスト・スモークでは実Redisが必須）。
+- フロントエンド：Vite + React + TypeScript、UIフレームワーク・状態管理ライブラリなし。画面はボード一覧・作成フォーム、ボード画面（コメント一覧＋投稿フォーム（表示名＋本文）＋接続中人数＋WebSocket接続状態表示）。REST のベースURLは import.meta.env.VITE_API_URL ?? "/api"、WS のベースURLは import.meta.env.VITE_WS_URL があればそれを使い、無ければ API ベースURLから導出する（http→ws に変換し末尾 /api を除去。既定は ws://<host>:8000）。vite.config.ts の /api プロキシは localhost:8000 のまま変更しないこと。開発時は VITE_API_URL=http://localhost:8013/api VITE_WS_URL=ws://localhost:8013 で動くこと。
+- docker-compose.yml：app + redis（app は backend のみ。フロントは npm run dev）。app の環境変数に REDIS_URL=redis://redis:6379、DATABASE_URL=sqlite:///./live_board.db を設定。
+- docs/設計ドキュメント.md：構成図（mermaid）、API・WSメッセージ仕様（全メッセージ形式を明記）、設計判断（Redis の役割分担 pub/sub と直近保持、SQLite 永続化との二重持ちの理由、人数管理の方法）、本番化の課題（複数ワーカー時の pub/sub の必要性など）。
+- README.md：概要、起動手順（docker-compose とローカル開発の両方。ローカル開発はポート 8013/5183 の例を載せ、納品既定が 8000/5173 であることも書く）、テスト手順、検証環境の制約（実Redisで検証済みであること、docker-compose 起動未確認であること）を明記。
+
+## テスト（pytest、全PASS必須）
+tests/conftest.py で一時ディレクトリの SQLite と Redis DB 15 を使う。以下をすべてカバーすること：
+1. ボード作成・一覧・詳細取得、存在しないボード 404、タイトル空 422
+2. WS接続で直近コメント（history）が届く
+3. 投稿が他接続へ配信される（2接続で確認）
+4. 人数通知（接続で count が増える、切断で減る）
+5. 空本文の拒否（error が返り、保存・配信されない）
+6. 再接続で履歴が復元される（投稿→切断→再接続で history に含まれる）
+7. 存在しないボードへの WS 接続が拒否される
+8. 直近50件の上限（51件投稿して history が50件・最新50件であること。Redis の recent リストも50件であることを確認してもよい）
+
+## Ponytail原則（厳守）
+- 死にコード・未使用import/関数・TODO・プレースホルダを残さないこと。頼まれていない抽象化・将来への備えは作らない。ファイル数・コード量は最小。
+- frontend の `npm run build` が成功すること。
+
+## 検証（実装セッション内で必ず実行すること）
+1. backend/.venv で pip install -r requirements.txt し、pytest -q を実行して全PASSを確認する。
+2. frontend で npm install と npm run build を実行して成功を確認する。
+3. 実Redisでスモーク：バックエンドをポート 8013 で起動し、curl でボード作成・一覧・詳細を確認し、簡易 Python スクリプト（websockets または TestClient ではなく実サーバー＋実Redisに対するもの。websockets が無ければ pip install websockets）で WS の送受信（history 受信、投稿の他接続への配信、presence）を確認する。結果はこのセッションの出力に要約し、詳細は後で PM が logs/スモーク結果.log に残すので、実行したコマンドと結果を出力に明記すること。
+4. 検証が何らかの理由で実行できなかった場合は、その旨と理由をはっきり出力すること（ごまかさない）。
+
+## 成果物（すべて live-board/ 配下に作ること）
+backend/（app/, tests/, requirements.txt, pytest.ini, Dockerfile, .venv は作るがコミット対象外の扱いでよい）、frontend/（Vite+React+TS、package.json, vite.config.ts, src/）、docker-compose.yml、docs/設計ドキュメント.md、README.md。logs/ は PM が後で整えるので作らなくてよい。
+GitHub への push はしないこと。/home/hatch/workspace/fullstack-portfolio-main には触らないこと。
