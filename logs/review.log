@@ -1,0 +1,62 @@
+レビューは終わりました。**判定は「要修正」ですが、直すのは README の記述だけで、コードは受入可の水準です。** 前提として受け取った pytest・ビルド・スモークの結果は、再実行していません。
+
+## 重大（修正必須）
+
+**1. README が「検証していない」と書いたまま古くなっていて、存在しないファイルを参照している**
+- `README.md:85` に「このファイルを書いた時点では pytest・`npm run build`・スモークを実行できていません」と書かれています。しかし実際には、pytest 34件の全PASS、ビルド成功、スモーク（`logs/スモーク結果.log` の末尾が `TABLE OK` / `SMOKE_EXIT:0`）がすでに確認済みです。
+- 同じ行で `logs/検証結果.md` に書くと言っていますが、`logs/` にはそのファイルがありません（中身は `impl.log`・`review.log`（空）・`スモーク結果.log`・`screens/`（空）だけ）。
+- このまま提出すると、見る人に「動作確認していない作品」と受け取られます。直し方は次のとおりです。
+  - 85行目を、実施日・pytest 34 passed（PostgreSQL 16 上の football_stats_test）・`npm run build` 成功・スモーク `TABLE OK` に置き換える。
+  - `logs/検証結果.md` を作って pytest の出力を残すか、参照を消す。
+- `logs/impl.log` にも「37 test cases」とありますが、実際に数えると34件（固定テスト23件＋パラメタライズ11件）です。ログは記録なので書き換えなくて構いませんが、README に件数を書くときは 34 にしてください。
+
+## 軽微
+
+**2. 同じチーム同士かどうかのチェックが2か所にある（Ponytail）**
+- `schemas.py:57-61` の `MatchIn.different_teams` と、`main.py:183-184` の `check_match_teams` が同じ判定をしています。
+- PATCH には `main.py` 側が必要なので、schema 側の validator を消せば1か所にまとまります。
+- 今のままだと、POST の 422 は Pydantic 形式の `detail`（配列）、PATCH の 422 は文字列の `detail` になり、エラーの形もずれます。
+
+**3. 設計ドキュメントに検証していない主張がある**
+- `docs/設計ドキュメント.md:89` は「SQLite 3.25 以降でもそのまま動きます」、`README.md:83` も SQLite で動くと書いています。ですが SQLite では一度も検証していません。
+- さらに SQLite では `PRAGMA foreign_keys=ON` がないと ON DELETE CASCADE が効きません。そのため、チームやリーグを削除したときの連鎖削除（`main.py:166` のコメントが前提にしている動き）は SQLite では成り立ちません。
+- 「標準SQLで書いた（SQLite では未検証）」程度に弱めるのが安全です。
+
+**4. PATCH /api/matches で明示的な null が黙って無視される**
+- `main.py:214` の `model_dump(exclude_none=True)` のため、`{"home_score": null}` を送っても 200 が返り、何も変わりません。
+- 実害はありませんが、422 にするなら `exclude_unset=True` に変え、null を拒否する validator を足します。仕様どおりと判断するなら、設計書に一行書いておけば十分です。
+
+**5. IntegrityError のあとで rollback していない**
+- 該当箇所は `main.py:70-71`（register）と `main.py:146-147`（save_team）です。
+- 今は `get_db` の `with SessionLocal()` がリクエストの終わりに close するので実害はありません。ただ、例外のあとでセッションを使い回すように変えると壊れるので、`db.rollback()` を明示しておくのが定石です。
+
+**6. ログインの応答時間でメールアドレスの有無が推測できる**
+- `main.py:78` では、存在しないユーザーのときは PBKDF2（60万回）を計算せずにすぐ返します。そのため応答時間の差で、メールアドレスが登録済みかどうかを判別できます。
+- ポートフォリオなら設計書の「本番化の課題」に一行足すだけで構いません。
+
+**7. フロントエンドの例外処理が抜けている**
+- `App.tsx:80-85` の `deleteLeague` に try/catch がなく、失敗すると未処理の Promise 例外になります。
+- `LeagueView.tsx:25-27` の初回 `reload()` も catch していないため、トークンが切れていると画面が空のまま、何のエラーも出ません。
+- `App.tsx:53-55` の `loadLeagues` は、ネットワークエラーを含むあらゆる失敗でログアウトしてしまいます。
+
+**8. テストの穴（受入基準そのものは満たしています）**
+- 試合を PATCH したあとで、順位表が変わることを確かめるテストがありません。`test_match_crud` は試合の値しか見ていません。
+- スコアの上限（100 で 422）のテストがありません。
+- `smoke.sh` は同一チーム対戦の 422 を表示するだけで、assert していません。今回のログでは 422 が出ているので結果は問題ありません。
+
+## 提案
+- 出力物の掃除：`backend/.pytest_cache/`、空の `logs/review.log`、空の `logs/screens/` を消す。
+- `requirements.txt` に pytest と httpx が入っているため、本番 Docker イメージにも入ります。`requirements-dev.txt` に分けるか、そのままにする理由を README に書く。
+- `db.py:29` の `users` への `ondelete="CASCADE"` は、ユーザー削除 API がないので今は効いていません。害はないので、残すか消すかは好みです。
+- 本番化の課題として、`matches.home_team_id` / `away_team_id` にインデックスがない点を書いておくとよいです。チーム削除時の連鎖削除と `GET /api/teams/{id}` が全件スキャンになります。
+
+## 確認して問題がなかった点
+- **順位計算（見せ場）**：`main.py:235-271` は、UNION ALL でホームとアウェイの2行に分け、`teams LEFT JOIN` → `GROUP BY` ＋ `SUM(CASE)` → `ROW_NUMBER() OVER (ORDER BY points DESC, goal_diff DESC, goals_for DESC, team_name ASC)` と、すべて DB 側で計算しています。Python ではループ集計もソートもしていません。試合数は `COUNT(r.team_id)`、各項目は `COALESCE` で 0 にしているので、試合のないチームも正しく 0 で出ます。
+- **他人のデータを 404 で隠す**：`own_league` / `own_team` / `own_match` が、すべて `leagues.user_id` で絞り込んでいます。エンドポイントに漏れはありません。
+- **PATCH で片方のチームだけ変えて同一チームになるケース**：`main.py:215-220` が既存の値と組み合わせて判定しており、テストもあります（`test_api.py:143`）。
+- **その他**：スコアは 0〜99、重複したチーム名やメールアドレスは 409、別リーグや存在しないチームは 422 になります。JWT の `sub` は文字列で、`JWT_SECRET` には既定値がありません。
+- **テスト**：タイブレーク4種は、どれも「上位のキーが同じで、そのキーで初めて順位が決まる」ように作られています。試合なしチーム・同一チーム対戦 422・他人のデータが見えないこと（11エンドポイント）も揃っています。
+- **Ponytail**：未使用の import・関数・変数、TODO や FIXME はありませんでした。
+
+**総合判定：要修正。** 必須なのは重大 1 の README 修正だけで、コードは受入可の水準です。
+CLAUDE_EXIT:0

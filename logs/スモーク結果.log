@@ -1,0 +1,74 @@
+== register
+{"id":1,"email":"smoke-1796053979@example.com","name":"smoke"}
+== login
+token acquired
+== create league
+league_id=1
+== create teams
+Alpha=1
+Bravo=2
+Charlie=3
+Delta=4
+== post results
+{"id":1,"league_id":1,"home_team_id":1,"away_team_id":2,"home_score":2,"away_score":0,"played_on":"2026-04-01"}
+{"id":2,"league_id":1,"home_team_id":3,"away_team_id":1,"home_score":1,"away_score":1,"played_on":"2026-04-08"}
+{"id":3,"league_id":1,"home_team_id":2,"away_team_id":3,"home_score":3,"away_score":1,"played_on":"2026-04-15"}
+== same-team match (expect 422)
+422
+== table
+[
+    {
+        "position": 1,
+        "team_id": 1,
+        "team_name": "Alpha",
+        "played": 2,
+        "won": 1,
+        "drawn": 1,
+        "lost": 0,
+        "goals_for": 3,
+        "goals_against": 1,
+        "goal_diff": 2,
+        "points": 4
+    },
+    {
+        "position": 2,
+        "team_id": 2,
+        "team_name": "Bravo",
+        "played": 2,
+        "won": 1,
+        "drawn": 0,
+        "lost": 1,
+        "goals_for": 3,
+        "goals_against": 3,
+        "goal_diff": 0,
+        "points": 3
+    },
+    {
+        "position": 3,
+        "team_id": 3,
+        "team_name": "Charlie",
+        "played": 2,
+        "won": 0,
+        "drawn": 1,
+        "lost": 1,
+        "goals_for": 2,
+        "goals_against": 4,
+        "goal_diff": -2,
+        "points": 1
+    },
+    {
+        "position": 4,
+        "team_id": 4,
+        "team_name": "Delta",
+        "played": 0,
+        "won": 0,
+        "drawn": 0,
+        "lost": 0,
+        "goals_for": 0,
+        "goals_against": 0,
+        "goal_diff": 0,
+        "points": 0
+    }
+]
+TABLE OK
+SMOKE_EXIT:0

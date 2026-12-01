@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_PASSWORD: portfolio
+      POSTGRES_DB: football_stats
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portfolio -d football_stats"]
+      interval: 2s
+      retries: 15
+  app:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://portfolio:portfolio@db:5432/football_stats
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET を設定してください}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy

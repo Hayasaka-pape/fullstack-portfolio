@@ -1,0 +1,38 @@
+レビューの指摘1〜9はすべて直しましたが、**完了条件の再確認（pytest・`npm run build`・smoke.sh）は1つも実行できていません**。このセッションではコマンド実行に承認が必要で、それが通らなかったためです（`.venv/bin/pytest -q`、`npm run build`、`python3` すべて "This command requires approval"）。修正後のコードが通るかどうかは、まだ分かりません。push はしていません。
+
+## 修正内容
+1. **README の検証記述（重大1）**：古い「実行できていません」の行と `logs/検証結果.md` への参照を消し、2026-11-30 の結果を README に直接書きました（pytest 34件全PASS、`npm run build` 成功、スモーク `TABLE OK`、同一チーム対戦 422）。スモークの数字は `logs/スモーク結果.log` で確かめました（17行目 `422`、73行目 `TABLE OK`、`SMOKE_EXIT:0`）。ただしこれは**修正前の実行結果**です。
+2. **同一チーム判定の一本化**：`schemas.py` の `different_teams` と、使わなくなった `model_validator` の import を消しました。既存のテストはステータスコードしか見ておらず、配列形式の detail を前提にはしていませんでした。POST・PATCH とも detail が文字列 `"home and away team must differ"` になることを確かめる assert を足しています。
+3. **SQLite の記述**：README と設計ドキュメントを「SQLite では未検証」「`PRAGMA foreign_keys=ON` がないと連鎖削除が効かない」に弱めました。
+4. **PATCH の null**：`exclude_unset=True` に変え、null を送った項目があれば 422（`"fields must not be null"`）を返すようにしました。テストは `test_match_crud` の中に1行の assert として足したので、テスト件数は増えません。設計ドキュメントの入力ルールにも一行書きました。
+5. **rollback**：`register` と `save_team` で、409 を投げる前に `db.rollback()` を呼ぶようにしました。
+6. **ログインの応答時間**：設計ドキュメントの「本番化の課題」に一行足しました。
+7. **フロントの例外処理**：`deleteLeague` に try/catch を付け、`loadLeagues` の catch はエラー表示だけにしました。`LeagueView` の初回 `reload()` にも `.catch` を付けています。
+8. **テスト追加**：`test_table_reflects_patched_match`（PATCH のあと順位表が変わる）と `test_score_100_is_422`（POST・PATCH とも）を足しました。`smoke.sh` は 422 以外なら `exit 1` で止まります。
+9. **インデックスなど**：`home_team_id` / `away_team_id` に `index=True` を付け、設計ドキュメントの性能の項もそれに合わせました。requirements を分けない理由は README に一行書きました。
+
+grep で確認したところ、`model_validator`・`different_teams`・`exclude_none`・`検証結果.md`・「そのまま動き」はどこにも残っていません。
+
+## 気をつけてほしい点
+- **401 を処理する仕組みが今はありません。** 指示では「401 は api.ts が処理する」となっていましたが、実際の `api.ts` には 401 の分岐がありません。`loadLeagues` がログアウトしなくなったので、トークンが切れるとエラーが表示されるだけで、自動ではログアウトしません（ログアウトボタンでは抜けられます）。実装を変えない指示だったので `api.ts` は触っていません。自動でログアウトさせたい場合は、`api.ts` に「401 ならトークンを消してログイン画面に戻す」処理を足す必要があります。
+- **テストは 36件になります**（固定テスト 25件＋パラメタライズ 11件）。README は指示どおり 34件と書いていますが、再実行したら 36 に直してください。
+- インデックスは `create_all` では既にあるテーブルには付かないので、今ある `football_stats` DB には付きません（テスト用 DB は毎回作り直すので付きます）。
+
+## 再確認の結果（末尾）
+| 項目 | 結果 |
+|---|---|
+| pytest | **未実行**（承認が通らず）。修正後のテストは 36件 |
+| `npm run build` | **未実行**（承認が通らず） |
+| smoke.sh | **未実行**（承認が通らず） |
+
+次の3つを実行するか、実行を承認してもらえればこちらで確認します。
+
+```
+cd backend && .venv/bin/pytest -q
+cd frontend && npm run build
+JWT_SECRET=... DATABASE_URL=postgresql+psycopg://portfolio:portfolio@127.0.0.1:5432/football_stats backend/.venv/bin/uvicorn app.main:app --app-dir backend --port 8000 &
+./smoke.sh
+```
+
+結果が出たら、README の件数を実際の数に合わせます。
+CLAUDE_EXIT:0

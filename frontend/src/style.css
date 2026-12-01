@@ -1,0 +1,23 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #f3f5f2; color: #1d2b1f; }
+.container { max-width: 880px; margin: 0 auto; padding: 16px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { color: #1f6f3a; }
+h2 { margin-top: 0; font-size: 1.1rem; }
+.card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.narrow { max-width: 360px; margin: 40px auto; display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+input, select, button { font: inherit; padding: 6px 10px; border: 1px solid #c5cec6; border-radius: 4px; }
+button { background: #1f6f3a; color: #fff; border: none; cursor: pointer; }
+button.danger { background: #b3261e; padding: 2px 8px; font-size: .85rem; }
+button.link { background: none; color: #1f6f3a; text-decoration: underline; }
+.score { width: 56px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 6px 8px; border-bottom: 1px solid #e3e8e3; text-align: center; }
+th { background: #1f6f3a; color: #fff; font-weight: 600; }
+.left { text-align: left; }
+.right { text-align: right; }
+.points { font-weight: 700; }
+.error { color: #b3261e; }
+.muted { color: #6b776c; font-size: .85rem; }
+ul { padding-left: 20px; }
+li { margin: 4px 0; }

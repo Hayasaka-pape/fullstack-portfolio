@@ -1,0 +1,47 @@
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+I've written all the code and docs, but I couldn't verify anything. pytest, `npm run build` and the curl smoke test have not been run, and `logs/スモーク結果.log` doesn't exist yet. This session can only read and write files: creating the venv, `pip install`, `npm install` and `psql` were all refused because they need approval. Files outside `football-stats/` were also blocked, so I couldn't read the invoice example or either planning doc (企画書). I followed the structure and rules described in your instructions instead, so the code style may not exactly match invoice.
+
+## What I built
+- **backend/**
+  - `app/db.py`: the 4 tables.
+  - `app/schemas.py`: request and response models.
+  - `app/main.py`: all the APIs, plus the standings query `STANDINGS_SQL`.
+  - `tests/conftest.py`: creates and drops the `football_stats_test` database on the real PostgreSQL.
+  - `tests/test_api.py`: 37 test cases once the parametrized one is expanded.
+  - `requirements.txt`, `pytest.ini`, `Dockerfile`.
+- **frontend/**: Vite + React + TS without `@vitejs/plugin-react`; JSX is converted by `esbuild.jsx: 'automatic'`. The screens are login/register, league selection/creation/deletion, the standings table, match entry and list, and adding/deleting teams.
+- **Root**: `docker-compose.yml`, `README.md`, `docs/設計ドキュメント.md` (ER diagram, API list, design decisions, production issues), and `smoke.sh`.
+
+## How the standings work
+One SQL statement does everything, using only standard SQL (no PostgreSQL-only syntax):
+- Each match is split with `UNION ALL` into one row from the home side and one from the away side.
+- `teams LEFT JOIN results` then `GROUP BY` produces the counts.
+- `ROW_NUMBER() OVER (ORDER BY points DESC, goal_diff DESC, goals_for DESC, team_name ASC)` assigns the positions.
+- Teams with no matches show 0 in every column, using `COUNT(r.team_id)` and `COALESCE(SUM(...), 0)`.
+
+Python only returns the result as-is; there's no loop that totals or sorts.
+
+The tests cover each tiebreak on its own. For example, the goal-difference test puts a team with a better goal difference but fewer goals scored on top.
+
+## Behaviour I decided myself (listed in the README)
+These aren't in the spec:
+- Deleting a team also deletes its matches (`ON DELETE CASCADE`).
+- A duplicate team name in the same league returns 409, and so does a duplicate email.
+- A team from another league, or one that doesn't exist, returns 422.
+- Scores are whole numbers from 0 to 99.
+
+## README wording
+I did **not** write "verified on real PostgreSQL 16", because that would be false right now. The README says the tests haven't been run yet. Replace that line once verification passes.
+
+## To finish verification
+Run these in a session that can execute commands:
+```
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pytest -q
+cd frontend && npm install && npm run build
+JWT_SECRET=xxx backend/.venv/bin/uvicorn app.main:app --app-dir backend --port 8000 &   # requires createdb football_stats first
+./smoke.sh | tee logs/スモーク結果.log
+```
+`smoke.sh` checks the standings it gets back against the expected values and prints `TABLE OK` if they match. Since none of this has run, there may still be failures to fix.
+
+Nothing was pushed, and I didn't touch `fullstack-portfolio-main`.
+CLAUDE_EXIT:0
