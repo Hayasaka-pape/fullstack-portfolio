@@ -1,0 +1,25 @@
+2026-11-30 実装セッション（Claude Code, 非対話モード）
+
+[既存部品の精査]
+- backend/app/models.py：仕様の4テーブル・列・複合PK・tags.name unique・sort_order 順と一致 → 無修正で流用
+- backend/app/db.py：既定URL（sqlite:///./recipes.db）と check_same_thread=False の明示が指示と不一致 → 修正して流用
+
+[作成物]
+- backend/app/{schema.py,main.py}、tests/{conftest.py,test_recipes.py}（8件）、pytest.ini、requirements*.txt
+- frontend/（Vite + React + TS、一覧・絞り込み・作成・削除）
+- docs/設計ドキュメント.md、README.md、docker-compose.yml、.gitignore
+
+[検証]
+- 未実施。python3 -m venv / npm / pip 等のコマンドがこのセッションで承認されず実行できなかった
+  （python3 --version と ss -tln のみ実行可。8014 は空きを確認済み）。
+- 作業ディレクトリ外（../企画書-*.md、../invoice、../readlist、../live-board）の読み取りも承認されず未参照。
+CLAUDE_EXIT=0
+
+--- PM/コーディネーター追記（2026-12-01 JST）---
+実装セッションはファイル作成まで完了したが、コマンド実行の承認が得られず検証未実施だったため、以下を直接実行した。
+- backend/.venv 作成、pip install -r requirements.txt -r requirements-dev.txt、pytest -q：8 passed（警告1件は starlette TestClient の DeprecationWarning のみ）。
+- frontend：npm install + npm run build 成功（vite build、30 modules、145.44 kB JS）。
+- 実サーバースモーク：uvicorn を 8014 で起動し、curl で GraphQL の createRecipe / recipes 一覧・author 絞り込み / recipe(999)→null / updateRecipe / deleteRecipe / 削除後の一覧空 を確認。結果は logs/スモーク結果.log に保存。
+
+--- PM/コーディネーター追記2（2026-12-01 JST、レビュー指摘 M8 対応）---
+- backend/app/db.py・models.py の出所について：実装指示は「現在あるのは仕様書のみ」としていたが、実際には前回の中断セッション以前から両ファイルが存在していた。出所・生成者を記録したログは残っておらず、正確な来歴は不明（進捗メモにも「出所・正確性は未確認（impl.logに生成記録なし）」とある）。本セッションで仕様との整合を精査し、db.py は既定URLと check_same_thread の扱いを修正して流用、models.py は無修正で流用した。

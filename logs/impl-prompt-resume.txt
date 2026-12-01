@@ -1,0 +1,32 @@
+あなたはバックエンドポートフォリオ作品 graphql-api（Strawberry GraphQL レシピAPI）の実装担当です。作業ディレクトリは /home/hatch/workspace/backend-portfolios/graphql-api です。現在あるのは仕様書（仕様書.md）のみです。仕様書を必読し、その全要件と受入基準を満たす実装をゼロから完成させてください。
+
+必読ファイル：
+- 仕様書.md（この作品の正本。機能要件・スキーマ・DB設計4テーブル・受入基準をすべて満たすこと）
+- ../企画書-5本セット.md（共通規律：backend は FastAPI + SQLAlchemy 2.0 + Pydantic v2 + SQLite + pytest、frontend は Vite + React + TypeScript、fetch + hooks のみ、UIフレームワークなし）
+- ../企画書-第3弾5本とスタック方針.md（graphql-api は Strawberry GraphQL + SQLite）
+- お手本：../invoice/ と ../readlist/ の構成と README・docs/設計ドキュメント.md・logs/ の形を参考にすること（ただしコードのコピペではなく、この作品の仕様に合わせて新規に作ること）
+
+実装するもの：
+1. backend/：FastAPI + strawberry-graphql[fastapi] + SQLAlchemy 2.0 + SQLite。GraphQL エンドポイントは /graphql（GraphiQL 有効）。DATABASE_URL 環境変数で切替可能にすること。backend/.venv を作り（python3 -m venv）、requirements.txt / requirements-dev.txt を用意すること。
+   - Query：recipes（引数 author, tag で絞り込み）、recipe（引数 id。存在しない id は null）
+   - Mutation：createRecipe、updateRecipe、deleteRecipe（入力は Input 型。材料は {name, amount} のリスト。存在しない id の更新・削除はエラー）
+   - 型：Recipe（id, title, description, instructions, minutes, author, tags: [Tag], ingredients: [Ingredient]）、Tag（id, name）、Ingredient（id, name, amount）
+   - DB 4テーブル：recipes（id, title, description, instructions, minutes, author, created_at）、ingredients（id, recipe_id, name, amount, sort_order）、tags（id, name unique）、recipe_tags（recipe_id, tag_id 複合PK）
+   - タグは名前で指定し自動作成（存在すれば再利用）。材料は sort_order 順に返す。
+   - N+1 回避：レシピ一覧で材料・タグを selectinload 等で一括取得すること。テストで「一覧取得時のクエリ数が件数に比例して増えない」ことを確認するテストを書くこと（SQLAlchemy のイベントでクエリ数を数える等）。
+   - 認証は付けない（設計書に割り切りを明記すること）。
+   - テストは GraphQL への POST（TestClient）で行うこと。pytest.ini を用意し、テスト用DBは一時ファイル／インメモリにすること。
+2. frontend/：Vite + React + TypeScript。画面はレシピ一覧のみ（GraphQL に素の fetch で POST する。GraphQL クライアントライブラリ・UIフレームワーク・状態管理は入れない）。一覧表示、著者名・タグでの絞り込み入力、レシピ作成フォーム（タイトル・説明・手順・所要時間・著者名・タグ・材料）、削除ボタンまで付けること。vite.config.ts のプロキシ設定は /api → http://localhost:8000 のまま変更しないこと（納品物の既定ポートは 8000/5173）。ただし開発・スモーク用の実ポートは 8000/5173 を避けること（後述）。
+3. docs/設計ドキュメント.md：スキーマ定義（SDL を貼る）、ER図（mermaid）、設計判断（REST と GraphQL の使い分け：この題材で GraphQL が効く場面と REST で十分な場面、N+1 対策、認証を付けなかった割り切り）、本番化の課題。
+4. README.md：概要、起動手順、GraphiQL での試し方（サンプルクエリ・ミューテーション付き）、テスト手順。docker はこの環境に無いため docker-compose.yml は同梱してよいが起動確認は不要で、その旨を README に明記すること。
+5. logs/ ディレクトリは既に作成済み（logs/screens/ を含む）。
+
+Ponytail原則（厳守）：頼まれていない抽象化・将来への備えは作らない。ファイル数・コード量は最小。納品コードに死にコード・未使用 import/関数・TODO・プレースホルダを残さないこと。ただしテストと実行検証は手を抜かないこと。
+
+検証（必ず自分で実行し、結果をこのセッション内で確認すること。非対話モードで承認が得られず実行できないコマンドがあれば、その旨を出力に明記すること）：
+- backend/.venv で pytest を実行し全PASSを確認すること。
+- frontend で npm install と npm run build を実行し成功を確認すること。
+- 開発・スモーク用のポートは 8000/5173 を避け、他作品と重ならない番号を選ぶこと（例：バックエンド 8014、フロント 5184。使う前に ss -tln で空きを確認すること）。uvicorn をそのポートで起動し、curl で GraphQL へ query（一覧・絞り込み・単体取得）と mutation（作成・更新・削除）を POST して通ることを確認すること。起動したサーバーは検証後に自分のプロセスだけを停止すること（pkill -f uvicorn のような広い kill は禁止。起動時の PID を記録して kill すること）。
+- 検証結果の要約を出力の末尾に明記すること（pytest 件数、npm build 可否、curl スモークの各操作とステータス）。
+
+禁止事項：GitHub への push をしないこと。/home/hatch/workspace/fullstack-portfolio-main には触らないこと。他作品の dev サーバーを止めないこと。仕様書・企画書の内容を勝手に変えないこと。

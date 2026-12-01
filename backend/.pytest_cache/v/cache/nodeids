@@ -1,0 +1,11 @@
+[
+  "tests/test_recipes.py::test_create_returns_tags_and_ingredients_in_order",
+  "tests/test_recipes.py::test_delete_and_missing_id_is_error",
+  "tests/test_recipes.py::test_delete_removes_related_rows_but_keeps_tags",
+  "tests/test_recipes.py::test_get_recipe_by_id_and_missing_is_null",
+  "tests/test_recipes.py::test_list_and_filter_by_author_and_tag",
+  "tests/test_recipes.py::test_list_query_count_does_not_grow_with_rows",
+  "tests/test_recipes.py::test_tags_are_reused_by_name",
+  "tests/test_recipes.py::test_update_missing_id_is_error",
+  "tests/test_recipes.py::test_update_replaces_fields_tags_and_ingredients"
+]

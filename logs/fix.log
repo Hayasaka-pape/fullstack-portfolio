@@ -1,0 +1,29 @@
+# 修正ログ：graphql-api（レビュー指摘への対応、2026-12-01 JST）
+
+レビュー：logs/review.log（Claude Code 別セッション）。重大な指摘は無し。軽微9件・提案5件。
+
+## 対応済み
+
+- M1（材料の順序テストが sort_order の効果を証明していない）：recipe_input の既定の材料順を牛肉→じゃがいも（名前順と逆）に変更し、作成テストの期待順も更新。更新テストの材料も2件（豚肉→にんじん、名前順と逆）に増やした。
+- M2（削除時の関連行の確認テストが無い）：test_delete_removes_related_rows_but_keeps_tags を追加。削除後に engine へ直接 SELECT して ingredients・recipe_tags が 0 件、tags が残ることを確認。設計書 §3 に「SQLite では PRAGMA foreign_keys が既定で OFF のため models.py の ondelete=CASCADE は効いていない」旨を追記。
+- M3（タグ絞り込みの引数が空白を除去していない）：Query.recipes で author・tag ともに strip して比較するように修正。テストに空白付き絞り込みの確認を追加。設計書 §2 の取り決めに記載。
+- M4（フロントの絞り込みで古いレスポンスが上書きする可能性）：load に isStale コールバックを追加し、useEffect のクリーンアップで stale を立てる方式に修正。
+- M5（フロントのエラー表示がわかりにくい）：gql() で content-type が JSON でない応答は `HTTP <status>` で投げるようにし、表示は `e instanceof Error ? e.message : String(e)` に統一した。
+- M6（想定外の例外が内部情報のまま errors に出る）：コード変更は不要と判断。設計書 §6 に「現状は DB の例外メッセージがそのまま errors に出る。本番は Strawberry の MaskErrors などで隠す」と追記した。
+- M7（スモーク記録の不足）：タグ絞り込み・既存 id の単体取得・各操作の HTTP ステータスを追加で実行し、logs/スモーク結果.log に追記した（すべて HTTP 200）。
+- M8（既存部品の出どころがログ同士で食い違う）：impl.log に出どころの記録（前回の中断セッション以前から存在、正確な来歴は不明）を追記した。
+- M9（requirements が下限指定だけで再現性が弱い）：検証時のバージョンを README に併記した（strawberry-graphql 0.341.3、FastAPI 0.165.0、SQLAlchemy 2.1.9、uvicorn 0.55.0、httpx 0.29.0、pytest 9.2.0、pydantic 2.14.4）。
+
+## 提案への対応
+
+- P1（N+1 テストは妥当）：対応不要。変更なし。
+- P2（同期リゾルバのブロッキング）：設計書 §6 に1行追加した。
+- P3（docker-compose.yml の扱い）：残す。README の注記（起動未確認）で十分と判断した。
+- P4（フロントの実画面での動作未確認）：スクリーンショットを撮影した（logs/screens/、画面レポート.md）。
+- P5（入力値の検証）：見送り。仕様の要求外で、設計書 §6 の本番化の課題に挙がっているため。
+
+## 修正後の検証
+
+- pytest 9件全PASS（修正前 8件 → M1・M2 で 9件。警告は starlette TestClient の DeprecationWarning のみ）
+- frontend `npm run build` 成功（tsc + vite build、30 modules）
+- 追加スモーク成功（uvicorn 8014、recipe(id: 1)・tag 絞り込み・空白付き絞り込み、すべて HTTP 200）

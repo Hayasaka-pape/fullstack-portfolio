@@ -1,0 +1,36 @@
+=== graphql-api スモーク（2026-12-01 JST）===
+--- 実行コマンド ---
+.venv/bin/uvicorn app.main:app --port 8014
+curl POST /graphql（query / mutation 各操作）
+--- curl 結果 ---
+--- createRecipe
+{"data":{"createRecipe":{"id":1,"title":"\u30ab\u30ec\u30fc","author":"\u3054\u307e","tags":[{"name":"\u548c\u98df"}],"ingredients":[{"name":"\u7389\u306d\u304e","amount":"1\u500b"}]}}}
+--- recipes（一覧）
+{"data":{"recipes":[{"id":1,"title":"\u30ab\u30ec\u30fc","author":"\u3054\u307e","tags":[{"name":"\u548c\u98df"}],"ingredients":[{"name":"\u7389\u306d\u304e","amount":"1\u500b"}]}]}}
+--- recipes(author 絞り込み)
+{"data":{"recipes":[{"title":"\u30ab\u30ec\u30fc"}]}}
+--- recipe(id: 999 存在しない→null)
+{"data":{"recipe":null}}
+--- updateRecipe
+{"data":{"updateRecipe":{"id":1,"title":"\u30ab\u30ec\u30fc\u6539","minutes":40}}}
+--- deleteRecipe
+{"data":{"deleteRecipe":true}}
+--- recipes（削除後・空）
+{"data":{"recipes":[]}}
+SMOKE_EXIT=0
+
+=== 追加スモーク（2026-12-01 JST、レビュー指摘 M7 対応）===
+--- 追加で確認した操作 ---
+--- createRecipe（和食タグ付き）
+{"data":{"createRecipe":{"id":1,"title":"\u8089\u3058\u3083\u304c"}}}
+[HTTP 200]
+--- recipe(id: 1 既存の単体取得)
+{"data":{"recipe":{"id":1,"title":"\u8089\u3058\u3083\u304c","author":"alice","tags":[{"name":"\u548c\u98df"}],"ingredients":[{"name":"\u725b\u8089","amount":"200g"},{"name":"\u3058\u3083\u304c\u3044\u3082","amount":"3\u500b"}]}}}
+[HTTP 200]
+--- recipes(tag 絞り込み)
+{"data":{"recipes":[{"title":"\u8089\u3058\u3083\u304c"}]}}
+[HTTP 200]
+--- recipes(tag 空白付き絞り込み)
+{"data":{"recipes":[{"title":"\u8089\u3058\u3083\u304c"}]}}
+[HTTP 200]
+SMOKE_ADD_EXIT=0
