@@ -1,0 +1,26 @@
+body { margin: 0; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #222; }
+nav { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: #f3f3f3; border-bottom: 1px solid #ddd; }
+nav strong { margin-right: 16px; }
+nav button:last-child { margin-left: auto; }
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+main.auth { max-width: 360px; }
+label { display: block; margin-bottom: 8px; font-size: 14px; }
+label input, label select { display: block; width: 100%; box-sizing: border-box; padding: 6px; margin-top: 2px; }
+button { padding: 6px 12px; margin: 2px 4px 2px 0; cursor: pointer; }
+button.link { background: none; border: none; color: #06c; text-decoration: underline; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+th, td { border-bottom: 1px solid #ddd; padding: 6px; text-align: left; }
+.num { text-align: right; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: #f7f7f7; }
+.card { border: 1px solid #ddd; padding: 12px 16px; margin: 12px 0; border-radius: 4px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row label { flex: 1; min-width: 140px; }
+.error { color: #c00; white-space: pre-line; }
+.hint { color: #666; font-size: 13px; }
+label textarea { display: block; width: 100%; box-sizing: border-box; padding: 6px; margin-top: 2px; font: inherit; }
+.row .card { flex: 1; min-width: 260px; }
+tr.alert td { color: #b00; }
+.logs { padding-left: 20px; }
+.logs li { margin-bottom: 6px; white-space: pre-wrap; }
+.toolbar { display: flex; gap: 4px; align-items: center; margin-bottom: 16px; }

@@ -1,0 +1,182 @@
+=== mission-control スモーク（コーディネーター再検証、2026-12-01 JST）===
+実 PostgreSQL 16.15（127.0.0.1:5432 mission_control）、uvicorn 8016、JWT_SECRET=dev-secret-for-local-only
+新規ユーザー verify@example.com で登録→ログイン→seed→ダッシュボード→期限切れアラート→doneで消える、まで確認。
+サーバー時刻は UTC（2026-11-30）。期限切れには 2026-11-29（UTC・JST どちらでも過去）を使った。
+--- register ---
+{"id":2,"email":"verify@example.com","name":"Verify"}
+[HTTP 201]
+--- login ---
+token acquired: eyJhbGciOiJIUzI1NiIs...
+--- seed ---
+seeded 10 initiatives for verify@example.com
+--- list (expect 10) ---
+count: 10
+titles: ['半年レビュー：本線と並行線の入れ替え判定', '物件探し：府中・分倍河原周辺', 'ポイ活：公開ページ巡回'] ...
+due/review all null: True
+--- dashboard after seed ---
+{
+    "today": "2026-11-30",
+    "status_counts": {
+        "active": 7,
+        "waiting": 3,
+        "on_hold": 0,
+        "done": 0
+    },
+    "area_counts": {
+        "career": 4,
+        "sidejob": 1,
+        "learning": 1,
+        "investment": 2,
+        "life": 2,
+        "other": 0
+    },
+    "overdue_actions": [],
+    "overdue_reviews": [],
+    "recent": [
+        {
+            "id": 20,
+            "title": "\u534a\u5e74\u30ec\u30d3\u30e5\u30fc\uff1a\u672c\u7dda\u3068\u4e26\u884c\u7dda\u306e\u5165\u308c\u66ff\u3048\u5224\u5b9a",
+            "area": "career",
+            "status": "waiting",
+            "priority": "medium",
+            "next_action": null,
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439460",
+            "updated_at": "2026-11-30T23:03:51.439460"
+        },
+        {
+            "id": 19,
+            "title": "\u7269\u4ef6\u63a2\u3057\uff1a\u5e9c\u4e2d\u30fb\u5206\u500d\u6cb3\u539f\u5468\u8fba",
+            "area": "life",
+            "status": "active",
+            "priority": "medium",
+            "next_action": null,
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439459",
+            "updated_at": "2026-11-30T23:03:51.439459"
+        },
+        {
+            "id": 18,
+            "title": "\u30dd\u30a4\u6d3b\uff1a\u516c\u958b\u30da\u30fc\u30b8\u5de1\u56de",
+            "area": "life",
+            "status": "active",
+            "priority": "low",
+            "next_action": null,
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439458",
+            "updated_at": "2026-11-30T23:03:51.439458"
+        },
+        {
+            "id": 17,
+            "title": "\u81ea\u52d5\u53d6\u5f15\uff1a\u30d5\u30a9\u30ef\u30fc\u30c9\u30da\u30fc\u30d1\u30fc\u691c\u8a3c",
+            "area": "investment",
+            "status": "waiting",
+            "priority": "medium",
+            "next_action": "\u5224\u5b9a\u30b2\u30fc\u30c8\u5f85\u3061",
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439457",
+            "updated_at": "2026-11-30T23:03:51.439457"
+        },
+        {
+            "id": 16,
+            "title": "\u6295\u8cc7\uff1a\u8cb7\u3044\u30db\u30fc\u30eb\u30c9\u8a08\u753b",
+            "area": "investment",
+            "status": "waiting",
+            "priority": "medium",
+            "next_action": "SPY -15% \u306e\u30c7\u30a3\u30c3\u30d7\u76e3\u8996\uff081\u56de\u76ee\u306f\u672a\u57f7\u884c\uff09",
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439456",
+            "updated_at": "2026-11-30T23:03:51.439456"
+        },
+        {
+            "id": 15,
+            "title": "Lovias\u65b0\u898f\u4e8b\u696d\uff1a\u30d5\u30a7\u30fc\u30ba0\u6e96\u5099",
+            "area": "career",
+            "status": "active",
+            "priority": "medium",
+            "next_action": "\u30d5\u30a7\u30fc\u30ba0\u6e96\u5099\uff0812\u6708\uff09",
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439455",
+            "updated_at": "2026-11-30T23:03:51.439455"
+        },
+        {
+            "id": 14,
+            "title": "\u526f\u696d\uff1aBeCreate\uff0fIntention",
+            "area": "sidejob",
+            "status": "active",
+            "priority": "high",
+            "next_action": "BeCreate \u306e\u7d50\u679c\u78ba\u8a8d\uff08Indeed\u672a\u8aad\u30e1\u30c3\u30bb\u30fc\u30b8\uff09\uff0fIntention \u9762\u63a5 12/5 15:00",
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439454",
+            "updated_at": "2026-11-30T23:03:51.439454"
+        },
+        {
+            "id": 13,
+            "title": "\u30dd\u30fc\u30c8\u30d5\u30a9\u30ea\u30aa\u7fa4\u306e\u69cb\u7bc9\uff08\u30d0\u30c3\u30af\u30a8\u30f3\u30c915\u672c\uff0b\u30c7\u30fc\u30bf2\u672c\uff09",
+            "area": "learning",
+            "status": "active",
+            "priority": "high",
+            "next_action": null,
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439453",
+            "updated_at": "2026-11-30T23:03:51.439453"
+        },
+        {
+            "id": 12,
+            "title": "\u30c7\u30fc\u30bf\u8def\u7dda\uff08\u4e26\u884c\u7dda\u30fb\u4fdd\u967a\uff09",
+            "area": "career",
+            "status": "active",
+            "priority": "medium",
+            "next_action": "\u30c7\u30fc\u30bf\u6848\u4ef6\u306f\u6a5f\u4f1a\u7684\u306b",
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439451",
+            "updated_at": "2026-11-30T23:03:51.439452"
+        },
+        {
+            "id": 11,
+            "title": "\u30d0\u30c3\u30af\u30a8\u30f3\u30c9PL/PM\uff08\u672c\u7dda\uff09",
+            "area": "career",
+            "status": "active",
+            "priority": "high",
+            "next_action": "PL/PM\u6848\u4ef6\u306e\u6253\u8a3a",
+            "next_action_due": null,
+            "review_on": null,
+            "created_at": "2026-11-30T23:03:51.439443",
+            "updated_at": "2026-11-30T23:03:51.439450"
+        }
+    ]
+}
+--- create overdue initiative (due 2026-11-29) ---
+{"id":21,"title":"期限切れテスト","area":"other","status":"active","priority":"high","next_action":"やる","next_action_due":"2026-11-29","review_on":null,"created_at":"2026-11-30T23:03:51.653324","updated_at":"2026-11-30T23:03:51.653328"}
+--- dashboard: alert should contain overdue id 21 ---
+overdue_actions: [(21, '期限切れテスト')]
+overdue_reviews: []
+status_counts: {'active': 8, 'waiting': 3, 'on_hold': 0, 'done': 0}
+area_counts: {'career': 4, 'sidejob': 1, 'learning': 1, 'investment': 2, 'life': 2, 'other': 1}
+--- PATCH done -> alert should disappear ---
+{"id":21,"title":"期限切れテスト","area":"other","status":"done","priority":"high","next_action":"やる","next_action_due":"2026-11-29","review_on":null,"created_at":"2026-11-30T23:03:51.653324","updated_at":"2026-11-30T23:03:51.742370"}
+[HTTP 200]
+overdue_actions after done: []
+status_counts: {'active': 7, 'waiting': 3, 'on_hold': 0, 'done': 1}
+--- cleanup: delete test initiative ---
+DELETE 204
+--- other user cannot see data ---
+other user list count: 0
+other user detail of seed id 1: 404
+
+=== 追加：レビュー修正後の再スモーク（APP_TZ の確認、2026-12-01 JST）===
+- main.py に APP_TZ（既定 Asia/Tokyo）を導入し、ダッシュボードの「当日」を JST で判定するようにした後の確認。
+- 新規ユーザー verify2@example.com で登録→ログイン→seed 10件。
+- ダッシュボードの today: 2026-12-01（JST。UTC では 11-30）。status active 7 / waiting 3、アラート 0件。
+- 期限 2026-11-30 の取り組みを作成 → overdue_actions に出た（UTC の当日では 11-30 は「当日」でアラート対象外だが、JST では 12-01 のため期限切れとして正しく出る）。
+- テスト用取り組みは DELETE 済み（204）。その後 overdue_actions は空、status は active 7 / waiting 3 に戻った。
+- 後片付け：verify2@example.com のデータも含め、mission_control DB を全削除（users 0、initiatives 0、progress_logs 0 を psql で確認）。ポート 8016/5176 は空きを確認。

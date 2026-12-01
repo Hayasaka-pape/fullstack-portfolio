@@ -1,0 +1,78 @@
+# mission-control curl スモーク（実 PostgreSQL 16 / backend :8016） 2026-11-30 22:58:17 UTC
+DATABASE_URL=postgresql+psycopg://portfolio:***@127.0.0.1:5432/mission_control
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+
+$ POST /auth/register
+{"id":1,"email":"smoke@example.com","name":"早坂"}
+$ POST /auth/login
+token取得: eyJhbGciOiJIUzI1NiIs...
+
+$ python seed.py smoke@example.com
+seeded 10 initiatives for smoke@example.com
+$ SEED_USER_EMAIL=smoke@example.com python seed.py （2回目は投入しない）
+skip: smoke@example.com には既に 10 件の取り組みがある
+
+$ GET /initiatives （seed 確認）
+件数=10
+  バックエンドPL/PM（本線） | career | active | high | next=PL/PM案件の打診 | due=None | review=None
+  データ路線（並行線・保険） | career | active | medium | next=データ案件は機会的に | due=None | review=None
+  ポートフォリオ群の構築（バックエンド15本＋データ2本） | learning | active | high | next=None | due=None | review=None
+  副業：BeCreate／Intention | sidejob | active | high | next=BeCreate の結果確認（Indeed未読メッセージ）／Intention 面接 12/5 15:00 | due=None | review=None
+  Lovias新規事業：フェーズ0準備 | career | active | medium | next=フェーズ0準備（12月） | due=None | review=None
+  投資：買いホールド計画 | investment | waiting | medium | next=SPY -15% のディップ監視（1回目は未執行） | due=None | review=None
+  自動取引：フォワードペーパー検証 | investment | waiting | medium | next=判定ゲート待ち | due=None | review=None
+  ポイ活：公開ページ巡回 | life | active | low | next=None | due=None | review=None
+  物件探し：府中・分倍河原周辺 | life | active | medium | next=None | due=None | review=None
+  半年レビュー：本線と並行線の入れ替え判定 | career | waiting | medium | next=None | due=None | review=None
+$ GET /initiatives?area=career&status=active
+件数=3: ['Lovias新規事業：フェーズ0準備', 'データ路線（並行線・保険）', 'バックエンドPL/PM（本線）']
+
+$ GET /dashboard （seed 直後）
+{"today":"2026-11-30","status_counts":{"active":7,"waiting":3,"on_hold":0,"done":0},"area_counts":{"career":4,"sidejob":1,"learning":1,"investment":2,"life":2,"other":0},"overdue_actions":[],"overdue_reviews":[],"recent":[{"id":10,"title":"半年レビュー：本線と並行線の入れ替え判定","area":"career","status":"waiting","priority":"medium","next_action":null,"next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838806","updated_at":"2026-11-30T22:58:18.838806"},{"id":9,"title":"物件探し：府中・分倍河原周辺","area":"life","status":"active","priority":"medium","next_action":null,"next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838805","updated_at":"2026-11-30T22:58:18.838805"},{"id":8,"title":"ポイ活：公開ページ巡回","area":"life","status":"active","priority":"low","next_action":null,"next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838804","updated_at":"2026-11-30T22:58:18.838804"},{"id":7,"title":"自動取引：フォワードペーパー検証","area":"investment","status":"waiting","priority":"medium","next_action":"判定ゲート待ち","next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838803","updated_at":"2026-11-30T22:58:18.838803"},{"id":6,"title":"投資：買いホールド計画","area":"investment","status":"waiting","priority":"medium","next_action":"SPY -15% のディップ監視（1回目は未執行）","next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838802","updated_at":"2026-11-30T22:58:18.838802"},{"id":5,"title":"Lovias新規事業：フェーズ0準備","area":"career","status":"active","priority":"medium","next_action":"フェーズ0準備（12月）","next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838801","updated_at":"2026-11-30T22:58:18.838801"},{"id":4,"title":"副業：BeCreate／Intention","area":"sidejob","status":"active","priority":"high","next_action":"BeCreate の結果確認（Indeed未読メッセージ）／Intention 面接 12/5 15:00","next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838799","updated_at":"2026-11-30T22:58:18.838800"},{"id":3,"title":"ポートフォリオ群の構築（バックエンド15本＋データ2本）","area":"learning","status":"active","priority":"high","next_action":null,"next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838798","updated_at":"2026-11-30T22:58:18.838799"},{"id":2,"title":"データ路線（並行線・保険）","area":"career","status":"active","priority":"medium","next_action":"データ案件は機会的に","next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838797","updated_at":"2026-11-30T22:58:18.838797"},{"id":1,"title":"バックエンドPL/PM（本線）","area":"career","status":"active","priority":"high","next_action":"PL/PM案件の打診","next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:18.838788","updated_at":"2026-11-30T22:58:18.838795"}]}
+
+$ POST /initiatives （通常の取り組みを作成）
+{"id":11,"title":"スモーク確認用：通常","area":"other","status":"active","priority":"low","next_action":null,"next_action_due":null,"review_on":null,"created_at":"2026-11-30T22:58:19.673487","updated_at":"2026-11-30T22:58:19.673491"}
+$ POST /initiatives （期限切れ：next_action_due=2026-11-29、サーバー当日=2026-11-30）
+{"id":12,"title":"スモーク確認用：期限切れ","area":"learning","status":"active","priority":"medium","next_action":"期限切れの一手","next_action_due":"2026-11-29","review_on":null,"created_at":"2026-11-30T22:58:19.731193","updated_at":"2026-11-30T22:58:19.731197"}
+$ POST /initiatives/{id}/logs
+{"id":7,"body":"スモークで追記したログ","created_at":"2026-11-30T22:58:19.800734"}
+[{"id":7,"body":"スモークで追記したログ","created_at":"2026-11-30T22:58:19.800734"}]
+
+$ GET /dashboard （作成後：件数とアラート）
+status_counts={'active': 9, 'waiting': 3, 'on_hold': 0, 'done': 0}
+area_counts={'career': 4, 'sidejob': 1, 'learning': 2, 'investment': 2, 'life': 2, 'other': 1}
+overdue_actions=[(12, 'スモーク確認用：期限切れ', '2026-11-29')]
+overdue_reviews=[]
+recent件数=12 先頭=スモーク確認用：期限切れ
+
+$ PATCH /initiatives/12 {status: done}
+{"id":12,"title":"スモーク確認用：期限切れ","area":"learning","status":"done","priority":"medium","next_action":"期限切れの一手","next_action_due":"2026-11-29","review_on":null,"created_at":"2026-11-30T22:58:19.731193","updated_at":"2026-11-30T22:58:19.914163"}
+$ GET /dashboard （done 後：アラートから消える）
+status_counts={'active': 8, 'waiting': 3, 'on_hold': 0, 'done': 1}
+overdue_actions=[]
+
+$ 他人からは見えない（別ユーザーで GET）
+GET /initiatives -> []
+GET /initiatives/12 -> {"detail":"Initiative not found"} [404]
+
+$ 後片付け：スモーク用に作った取り組み2件を DELETE
+DELETE /initiatives/11 -> 204
+DELETE /initiatives/12 -> 204
+残り件数=10（seed の10件のみ）
+$ SQL で DB 内容を直接確認
+       email       | initiatives | due_set | review_set 
+-------------------+-------------+---------+------------
+ other@example.com |           0 |       0 |          0
+ smoke@example.com |          10 |       0 |          0
+(2 rows)
+
+ progress_logs 
+---------------
+             6
+(1 row)
+
+
+=== フロント経由の疎通（vite dev :5176 → /api proxy → backend :8016、一時設定 vite.smoke.config.ts は確認後に削除） ===
+GET http://localhost:5176/ -> 200 <title>Mission Control</title>
+GET http://localhost:5176/api/dashboard -> {'active': 7, 'waiting': 3, 'on_hold': 0, 'done': 0} alerts= 0
+vite.smoke.config.ts を削除。vite.config.ts は /api → localhost:8000 のまま（invoice と同一）

@@ -1,0 +1,52 @@
+【再実行の注記：前回は権限設定でブロックされた】
+前回のセッションは、作業ディレクトリ外の読み取りと Bash 実行の承認が得られず何も実装しなかった（logs/impl-blocked-1.log に記録）。今回は Bash/Read/Write/Edit/Glob/Grep が事前許可されており、実行ディレクトリは /home/hatch/workspace/backend-portfolios である。以下のパスはすべて絶対パスで読める：仕様書 /home/hatch/workspace/backend-portfolios/mission-control/仕様書.md、企画書 /home/hatch/workspace/backend-portfolios/企画書-第16作-mission-control.md、共通規律 /home/hatch/workspace/backend-portfolios/企画書-5本セット.md 等、お手本 /home/hatch/workspace/backend-portfolios/invoice/ と /home/hatch/workspace/backend-portfolios/readlist/。作業対象は /home/hatch/workspace/backend-portfolios/mission-control 配下のみに書き込むこと。
+あなたはバックエンドポートフォリオ作品 mission-control（全イニシアチブ管理のコマンドセンター、第16作）の実装担当です。作業ディレクトリは /home/hatch/workspace/backend-portfolios/mission-control です。現在あるのは仕様書のみです。
+
+
+- 仕様書：mission-control/仕様書.md（全要件・API・DB設計・受入基準）
+- 企画書：../企画書-第16作-mission-control.md（seed 投入する10件の実イニシアチブの定義を含む）
+- 共通規律・Ponytail原則：../企画書-5本セット.md、../企画書-実用編5本.md、../企画書-第3弾5本とスタック方針.md
+- お手本：../invoice/ と../readlist/ の構成とコード（backend/app/main.py・db.py、frontend の vite.config.ts・package.json、README.md、docs/設計ドキュメント.md、logs/）。invoice の認証方式（PBKDF2＋JWT HS256、JWT_SECRET 必須）をそのまま流用してよい。
+
+
+仕様書 §2 には「PostgreSQL 実機では未検証。SQLite フォールバックで検証した」と書く指示があるが、環境には実 PostgreSQL 16 が稼働しており、今回は実DB検証を優先する。pytest は SQLite フォールバックでも実行してよいが、必ず実 PostgreSQL でも pytest と curl スモークを実行し、README・docs・logs には実態として「実 PostgreSQL 16 で検証済み」と書くこと。「未検証」とは書かないこと。
+- PostgreSQL 16：127.0.0.1:5432、user portfolio / pass portfolio、DB mission_control は作成済み（owner portfolio）。
+- 実DB用 DATABASE_URL：postgresql+psycopg://portfolio:portfolio@127.0.0.1:5432/mission_control
+- JWT_SECRET は環境変数で渡すこと（例：JWT_SECRET=dev-secret-for-local-only）。
+
+
+- 開発・スモーク・撮影用バックエンド：8016、フロントエンド：5176。8000/5173 は使わないこと。
+- ただし納品物の frontend/vite.config.ts のプロキシ設定（/api → localhost:8000）は変更しないこと（納品時の既定ポートは 8000 のまま）。開発時に vite を 5176 で起動し、バックエンドを 8016 で起動する場合は、撮影・スモーク用に一時的にプロキシ先を 8016 にするか、Vite の --port 5176 と環境変数等で対応し、最終的な vite.config.ts は /api → localhost:8000 に戻すこと。使ったポートを README と logs/検証結果.md に記録すること。
+- docker は不在。docker-compose.yml は同梱してよいが起動確認は不要で、その旨を README に明記すること。
+
+
+- スタック：FastAPI＋SQLAlchemy 2.0＋Pydantic v2＋psycopg＋pytest、フロント Vite＋React＋TypeScript（UIフレームワーク・状態管理・グラフライブラリなし）。Alembic は入れない。
+- backend/.venv を作ること（python3 -m venv）。backend/requirements.txt、pytest.ini、backend/app/main.py・db.py・schemas.py、backend/seed.py、backend/tests/conftest.py・test_api.py を作ること。conftest は DATABASE_URL 環境変数が設定されていればそれを使い、未設定なら SQLite フォールバック（invoice の conftest と同方式）を使うこと。
+- API（/api プレフィックス）：POST /api/auth/register、POST /api/auth/login、GET /api/dashboard、GET /api/initiatives（クエリ area, status）、POST /api/initiatives、GET/PATCH/DELETE /api/initiatives/{id}、GET/POST /api/initiatives/{id}/logs。エラー形式は FastAPI 標準（detail）。
+- initiative 項目：title、area（career / sidejob / learning / investment / life / other）、status（active / waiting / on_hold / done）、priority（high / medium / low）、next_action（任意）、next_action_due（日付、任意）、review_on（日付、任意）。一覧は area・status で絞り込み可。データは本人のものだけ（他人のデータが見えないこと）。
+- 進捗ログ：取り組みごとに時系列メモを追記・一覧できる。編集・削除は作らない。
+- ダッシュボード（GET /api/dashboard）：状態別件数と領域別件数を SQL の GROUP BY で集計すること（全件取得して Python で数える実装は禁止）。アラート一覧は SQL の WHERE で判定し、日付はサーバーの当日を使う：(a) done でなく next_action_due が当日を過ぎているもの、(b) done でなく review_on が当日を過ぎているもの。直近7日に更新された取り組み（updated_at が7日以内、更新日時の降順）。
+- seed.py：取り組みが0件なら企画書の10件を投入する。期限・見直し日は原則 null とし、企画書に明記された事実のみ入れる（例：取り組み4の next_action テキストに「12/5 15:00 面接」と書くのは可。日付列に嘘の期限を作らない。取り組み10の見直し日は null のまま、メモに「約半年後に本線と並行線の入れ替え判定」と残す）。seed.py は登録済みユーザーのメールアドレスを引数で受け取るか、環境変数 SEED_USER_EMAIL で指定できること。README に seed 実行手順を書くこと。
+- フロント画面：ダッシュボード（件数集計＋アラート＋直近更新）、取り組み一覧（絞り込みつき）、取り組み詳細（編集＋進捗ログ追記）、ログイン／登録画面。invoice/readlist の frontend 構成にならうこと。
+- taskboard（タスク単位）・job-tracker（応募のみ）とは単位が違う。タスクの細かい管理機能は作らない。通知・外部連携・スケジューラ・ガントチャートは作らない。
+
+
+- 頼まれていない抽象化・将来への備えは作らない。ファイル数・コード量は最小。
+- 納品コードに死にコード・未使用import/関数・TODO/プレースホルダを残さないこと。最後に自分で grep して確認すること（TODO、FIXME、placeholder、pass のみの関数など）。
+
+
+1. pytest を SQLite フォールバックで実行し全PASSを確認する。さらに DATABASE_URL を実 PostgreSQL にして pytest も実行し全PASSを確認する（conftest が環境変数を尊重する作りにすること）。
+2. frontend の npm install と npm run build を実行し成功を確認する。
+3. 実 PostgreSQL 接続でバックエンドをポート 8016 で起動し、curl スモークを実行する：登録→ログイン→seed 投入（seed 10件が入ったことを確認）→取り組み作成→ダッシュボードで件数とアラートが出ること。アラート確認のため、期限切れ（過去日）の next_action_due を持つ取り組みを1件作り、ダッシュボードのアラートに現れること、done にすると消えることを確認する。スモークで作った追加のテスト用取り組みは後で削除するか、検証結果に明記すること。
+4. 検証結果を logs/スモーク結果.log に保存すること。
+
+
+- backend/（アプリ＋seed.py＋tests）、frontend/、docker-compose.yml
+- docs/設計ドキュメント.md：ER図（mermaid）、API一覧、設計判断（集計・アラート判定を SQL でやる方針と具体クエリ、「自動化」の範囲＝集計とアラート判定までに限定し通知・外部連携・スケジューラを作らない理由、taskboard との単位の違い）、本番化の課題
+- README.md：概要、起動手順（seed 実行手順を含む）、テスト手順、検証環境（実 PostgreSQL 16 で検証済み、docker-compose は起動未確認）の明記
+- logs/impl.log にこのセッションの出力を保存すること（このセッション自体がログを残す必要はない。呼び出し側が保存する）。
+- GitHub への push はしないこと。/home/hatch/workspace/fullstack-portfolio-main には触らないこと。
+- 仕様書・企画書の内容を勝手に変えないこと。乖離が生じた場合は README または docs に明記すること。
+- 他作品の dev サーバーを止めないこと（pkill -f uvicorn のような広い kill は禁止）。
+
+完了したら、pytest 件数と PASS/FAIL、npm build 可否、スモーク要約（seed 10件の確認結果を含む）、未対応事項があればそれを報告すること。

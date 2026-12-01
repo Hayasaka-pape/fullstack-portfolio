@@ -1,0 +1,12 @@
+# Python / Node の生成物（commit しない）
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+# ローカルの DB・アップロード
+*.db
+*.db-wal
+*.db-shm
+uploads/
+.env

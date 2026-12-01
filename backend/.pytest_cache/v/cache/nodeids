@@ -1,0 +1,16 @@
+[
+  "tests/test_api.py::test_dashboard_alerts",
+  "tests/test_api.py::test_dashboard_counts",
+  "tests/test_api.py::test_dashboard_recent",
+  "tests/test_api.py::test_expired_token_is_401",
+  "tests/test_api.py::test_initiative_crud",
+  "tests/test_api.py::test_initiative_validation",
+  "tests/test_api.py::test_list_filter_by_area_and_status",
+  "tests/test_api.py::test_login_wrong_password",
+  "tests/test_api.py::test_other_users_data_is_hidden",
+  "tests/test_api.py::test_progress_logs",
+  "tests/test_api.py::test_register_and_login",
+  "tests/test_api.py::test_register_duplicate_email",
+  "tests/test_api.py::test_requires_token",
+  "tests/test_api.py::test_seed_inserts_ten_once"
+]
